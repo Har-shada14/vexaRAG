@@ -1,0 +1,19 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: custom-backend-auth-db
+    environment:
+      POSTGRES_USER: vexa_custom
+      POSTGRES_PASSWORD: vexa_custom
+      POSTGRES_DB: auth
+    ports:
+      # Host 5462 — outside every port Vexa's own compose stack uses, and the next free one
+      # after projects (5459) and notes-generation (5460). NOT 5461: knowledge-base and
+      # email-sender already both (pre-existingly, not introduced here) claim that port — see
+      # ../README.md.
+      - "5462:5432"
+    volumes:
+      - auth_db_data:/var/lib/postgresql/data
+
+volumes:
+  auth_db_data:

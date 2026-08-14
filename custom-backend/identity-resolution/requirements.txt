@@ -1,0 +1,9 @@
+fastapi>=0.115
+uvicorn[standard]>=0.30
+pydantic>=2.9
+
+# --- planned, not yet used (uncomment as each piece is built) ---
+# sqlalchemy>=2.0                  # person/alias store
+# psycopg[binary]>=3.2             # Postgres driver
+# rapidfuzz>=3.9                   # fuzzy name matching for disambiguation
+# httpx>=0.27                      # calling projects to scope the person pool

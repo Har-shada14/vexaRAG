@@ -1,0 +1,20 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: custom-backend-email-db
+    environment:
+      POSTGRES_USER: vexa_custom
+      POSTGRES_PASSWORD: vexa_custom
+      POSTGRES_DB: email
+    ports:
+      # Host 5464 — was 5461, which knowledge-base's own DB already claims (a pre-existing
+      # conflict between the two, documented in ../README.md and ../knowledge-graph/README.md).
+      # knowledge-base's DB is live and backing the running terminal, so email-sender moves
+      # instead of contesting it. 5459 projects, 5460 notes-generation, 5461 knowledge-base,
+      # 5462 auth, 5463 knowledge-graph are all taken — 5464 is the next free port.
+      - "5464:5432"
+    volumes:
+      - email_db_data:/var/lib/postgresql/data
+
+volumes:
+  email_db_data:

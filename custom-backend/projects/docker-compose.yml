@@ -1,0 +1,16 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: custom-backend-projects-db
+    environment:
+      POSTGRES_USER: vexa_custom
+      POSTGRES_PASSWORD: vexa_custom
+      POSTGRES_DB: projects
+    ports:
+      # Host 5459 — outside every port Vexa's own compose stack uses (see ../README.md).
+      - "5459:5432"
+    volumes:
+      - projects_db_data:/var/lib/postgresql/data
+
+volumes:
+  projects_db_data:

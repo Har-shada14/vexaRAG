@@ -1,0 +1,9 @@
+fastapi>=0.115
+uvicorn[standard]>=0.30
+pydantic>=2.9
+sqlalchemy>=2.0                    # consent store (+ future project/membership store)
+psycopg[binary]>=3.2                # Postgres driver
+
+# --- planned, not yet used (uncomment as each piece is built) ---
+# alembic>=1.13                     # schema migrations — deferred; MVP uses Base.metadata.create_all
+# httpx>=0.27                       # calling auth's /me to resolve the caller

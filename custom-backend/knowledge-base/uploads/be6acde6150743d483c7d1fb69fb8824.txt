@@ -1,0 +1,7 @@
+Project Nightingale status update.
+
+Project Nightingale's budget was approved at $250,000 for this quarter. The delivery deadline
+for Project Nightingale is set for October 15th. Priya Sharma is the engineering lead responsible
+for the rollout, and she reports that the integration testing phase is on track to finish before
+the deadline. The finance team confirmed the $250,000 budget covers infrastructure costs and one
+additional contractor through the end of the quarter.

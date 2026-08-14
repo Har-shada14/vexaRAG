@@ -1,0 +1,15 @@
+INFO:     127.0.0.1:59759 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59781 - "GET /oauth/graph/start HTTP/1.1" 307 Temporary Redirect
+INFO:     127.0.0.1:55656 - "GET /oauth/status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52124 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53557 - "GET /oauth/status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64461 - "GET /oauth/graph/start HTTP/1.1" 307 Temporary Redirect
+INFO:     127.0.0.1:59186 - "GET /oauth/graph/callback?error=access_denied&error_subcode=cancel&error_description=AADSTS65004%3a+User+declined+to+consent+to+access+the+app. HTTP/1.1" 422 Unprocessable Entity
+INFO:     127.0.0.1:59186 - "GET /favicon.ico HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:59186 - "GET /oauth/graph/callback?error=access_denied&error_subcode=cancel&error_description=AADSTS65004%3a+User+declined+to+consent+to+access+the+app. HTTP/1.1" 422 Unprocessable Entity
+INFO:     127.0.0.1:59186 - "GET /oauth/graph/callback?error=access_denied&error_subcode=cancel&error_description=AADSTS65004%3a+User+declined+to+consent+to+access+the+app. HTTP/1.1" 422 Unprocessable Entity
+INFO:     127.0.0.1:64555 - "GET /oauth/graph/start HTTP/1.1" 307 Temporary Redirect
+INFO:     127.0.0.1:58251 - "GET /oauth/graph/callback?error=access_denied&error_subcode=cancel&error_description=AADSTS65004%3a+User+declined+to+consent+to+access+the+app. HTTP/1.1" 422 Unprocessable Entity
+INFO:     127.0.0.1:64428 - "GET /oauth/graph/callback?error=access_denied&error_subcode=cancel&error_description=AADSTS65004%3a+User+declined+to+consent+to+access+the+app. HTTP/1.1" 422 Unprocessable Entity
+INFO:     127.0.0.1:53153 - "GET /oauth/graph/start HTTP/1.1" 307 Temporary Redirect
+INFO:     127.0.0.1:63500 - "GET /status/492291282439754 HTTP/1.1" 200 OK

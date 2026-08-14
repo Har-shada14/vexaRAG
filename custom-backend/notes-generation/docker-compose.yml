@@ -1,0 +1,17 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: custom-backend-notes-db
+    environment:
+      POSTGRES_USER: vexa_custom
+      POSTGRES_PASSWORD: vexa_custom
+      POSTGRES_DB: notes
+    ports:
+      # Host 5460 — outside every port Vexa's own compose stack uses, and distinct from the
+      # projects service's own DB at 5459 (see ../README.md and ../projects/docker-compose.yml).
+      - "5460:5432"
+    volumes:
+      - notes_db_data:/var/lib/postgresql/data
+
+volumes:
+  notes_db_data:

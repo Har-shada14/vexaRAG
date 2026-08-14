@@ -1,0 +1,18 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: custom-backend-knowledge-graph-db
+    environment:
+      POSTGRES_USER: vexa_custom
+      POSTGRES_PASSWORD: vexa_custom
+      POSTGRES_DB: knowledge_graph
+    ports:
+      # Host 5463 — outside every port Vexa's own compose stack uses, and the next free one
+      # after projects (5459), notes-generation (5460), email-sender/knowledge-base (5461,
+      # pre-existing conflict between those two, not introduced here), and auth (5462).
+      - "5463:5432"
+    volumes:
+      - knowledge_graph_db_data:/var/lib/postgresql/data
+
+volumes:
+  knowledge_graph_db_data:

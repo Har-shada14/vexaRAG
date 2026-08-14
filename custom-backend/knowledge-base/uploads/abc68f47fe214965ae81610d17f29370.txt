@@ -1,0 +1,4 @@
+Duplicate Detection Test Document
+
+Project Dedupe Test is owned by the Quality Assurance team.
+The Dedupe Test rollout budget has been approved at $12,000.

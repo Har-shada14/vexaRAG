@@ -1,0 +1,14 @@
+fastapi>=0.115
+uvicorn[standard]>=0.30
+pydantic>=2.9
+httpx>=0.27                        # Gmail + Graph OAuth/send calls, meeting-api, notes-generation, consent gate
+sqlalchemy>=2.0                    # send-log + OAuth-credential store
+psycopg[binary]>=3.2                # Postgres driver
+python-dotenv>=1.0                 # loads .env at startup (MS_CLIENT_ID/SECRET/TENANT_ID, ADMIN_NOTIFY_EMAIL)
+
+# --- planned, not yet used (uncomment if a richer client is preferred over the raw REST calls
+#     gmail_client.py/graph_client.py already make) ---
+# google-api-python-client>=2.140  # Gmail API
+# google-auth>=2.34                # Gmail OAuth
+# google-auth-oauthlib>=1.2        # Gmail OAuth flow
+# msal>=1.30                       # Microsoft Graph auth (shared with teams-chat-connector)

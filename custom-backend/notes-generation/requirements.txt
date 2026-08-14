@@ -1,0 +1,6 @@
+fastapi>=0.115
+uvicorn[standard]>=0.30
+pydantic>=2.9
+httpx>=0.27                        # calls the local Ollama HTTP API + meeting-api + consent gate
+sqlalchemy>=2.0                    # generated-notes store
+psycopg[binary]>=3.2                # Postgres driver

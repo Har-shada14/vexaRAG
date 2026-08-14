@@ -1,0 +1,12 @@
+fastapi>=0.115
+uvicorn[standard]>=0.30
+pydantic[email]>=2.9
+python-jose[cryptography]>=3.3   # JWT issuance/verification
+passlib[bcrypt]>=1.7             # password hashing
+bcrypt<4.1                       # passlib 1.7's bcrypt backend probes bcrypt.__about__.__version__,
+                                  # which bcrypt>=4.1 removed — pin below that until passlib ships a fix
+sqlalchemy>=2.0                  # user store
+psycopg[binary]>=3.2             # Postgres driver
+
+# --- planned, not yet used ---
+# alembic>=1.13                    # schema migrations

@@ -1,0 +1,16 @@
+INFO:     127.0.0.1:53260 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57300 - "GET /graph HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57486 - "GET /graph HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55602 - "GET /graph HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55612 - "GET /graph HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55620 - "GET /graph/project/test-proj-nightingale HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55642 - "GET /graph/meeting/492291282439754 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53090 - "GET /graph HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53090 - "GET /graph/meeting/492291282439754 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51254 - "GET /graph/facts/review HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54971 - "GET /graph HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54971 - "GET /graph/meeting/492291282439754 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52934 - "GET /graph/facts/review HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49786 - "GET /graph HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57297 - "GET /graph HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49715 - "GET /graph HTTP/1.1" 200 OK

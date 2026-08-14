@@ -1,0 +1,39 @@
+/** DELETE /api/knowledge-base/history/{id} — proxies to the custom-backend `knowledge-base`
+ *  service's DELETE /chat/history/{id}, owner-scoped via `x-user-id` (the VALIDATED server-side
+ *  identity, never a client-supplied value, P20). The service itself 404s an id that doesn't
+ *  belong to the caller — same as a truly-missing id, never revealing that a different user's
+ *  entry exists.
+ */
+import { NextResponse } from "next/server";
+import { currentUser } from "../../currentUser";
+
+export const dynamic = "force-dynamic";
+
+const NO_STORE = { "Cache-Control": "no-store, no-cache, must-revalidate" } as const;
+
+function kbBase(): string {
+  return (process.env.KNOWLEDGE_BASE_SERVICE_URL || "http://127.0.0.1:9107").replace(/\/+$/, "");
+}
+
+export async function DELETE(_request: Request, ctx: { params: Promise<{ id: string }> }) {
+  const me = await currentUser();
+  if (!me.ok) return NextResponse.json({ error: me.error }, { status: me.status, headers: NO_STORE });
+
+  const { id } = await ctx.params;
+  try {
+    const r = await fetch(`${kbBase()}/chat/history/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+      headers: { "x-user-id": String(me.userId) },
+      signal: AbortSignal.timeout(10000),
+    });
+    // A bare 204 has no body — translate to a small JSON success body, matching every other
+    // mutating route in this app (e.g. api/tokens/[id]'s DELETE), since the shared getJson()
+    // client helper always calls .json() on the response and would throw on an empty body.
+    if (r.status === 204) return NextResponse.json({ success: true }, { status: 200, headers: NO_STORE });
+    const data = await r.json().catch(() => ({}));
+    return NextResponse.json(data, { status: r.status, headers: NO_STORE });
+  } catch (err) {
+    const timeout = err instanceof Error && err.name === "TimeoutError";
+    return NextResponse.json({ error: timeout ? "Knowledge-base service timed out" : "Knowledge-base service unreachable" }, { status: 502, headers: NO_STORE });
+  }
+}

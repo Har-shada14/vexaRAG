@@ -1,0 +1,6 @@
+INFO:     Started server process [29660]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:9108 (Press CTRL+C to quit)
+fact-extraction cycle failed (will retry next interval): could not reach Ollama at http://localhost:11434 (model=llama3.1): 
+meeting sync cycle failed (will retry next interval): notes-generation unreachable: All connection attempts failed

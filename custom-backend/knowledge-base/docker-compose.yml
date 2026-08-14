@@ -1,0 +1,17 @@
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    container_name: custom-backend-knowledge-base-db
+    environment:
+      POSTGRES_USER: vexa_custom
+      POSTGRES_PASSWORD: vexa_custom
+      POSTGRES_DB: knowledge_base
+    ports:
+      # Host 5461 — outside every port Vexa's own compose stack uses AND the other
+      # custom-backend service DBs (projects 5459, notes-generation 5460). See ../README.md.
+      - "5461:5432"
+    volumes:
+      - knowledge_base_db_data:/var/lib/postgresql/data
+
+volumes:
+  knowledge_base_db_data:

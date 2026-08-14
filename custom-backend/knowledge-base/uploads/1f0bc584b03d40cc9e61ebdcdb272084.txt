@@ -1,0 +1,5 @@
+Duplicate Detection Test Document
+
+This is a real test file used to verify content-hash-based duplicate detection
+in Knowledge Sources. It contains unique, identifiable text so it can be
+distinguished from any other document in the system.

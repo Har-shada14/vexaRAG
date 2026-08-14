@@ -1,0 +1,12 @@
+INFO:     Started server process [42652]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://0.0.0.0:9108 (Press CTRL+C to quit)
+fact-extraction cycle failed (will retry next interval): knowledge-base unreachable: All connection attempts failed
+INFO:     127.0.0.1:59811 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60843 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60072 - "GET /meetings HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60072 - "GET /meetings/xsk-ehro-rpd HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60753 - "GET /meetings HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60753 - "GET /meetings/xsk-ehro-rpd HTTP/1.1" 200 OK
+fact-extraction cycle failed (will retry next interval): could not reach Ollama at http://localhost:11434 (model=llama3.1): 
