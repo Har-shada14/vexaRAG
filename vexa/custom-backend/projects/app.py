@@ -1,12 +1,16 @@
-"""Consent service - minimal FastAPI app for meeting gate.
+"""Consent service - minimal FastAPI app for meeting gate and UI consent chip.
 
-Endpoint: GET /consent/{native_meeting_id}/gate
-- Returns 200 to ALLOW a meeting
-- Returns 403 to DENY a meeting
+Endpoints:
+1. GET /consent/{native_meeting_id}/gate - meeting-api bot spawn gate
+   Returns 200 to ALLOW, 403 to DENY
 
-This service is called by meeting-api BEFORE spawning a bot.
+2. GET /consent/{meeting_id} - terminal UI consent status
+   Returns status: 'needed', 'granted', or 'denied'
+
+3. POST /consent/{meeting_id} - terminal UI consent decision
+   Receives decision: 'allow' or 'deny'
 """
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 app = FastAPI(title="Consent Service")
@@ -20,7 +24,7 @@ async def health():
 
 @app.get("/consent/{native_meeting_id}/gate")
 async def consent_gate(native_meeting_id: str):
-    """Check consent for a meeting.
+    """Check consent for a meeting (meeting-api gate).
 
     Returns 200 to allow the meeting, 403 to deny.
     """
@@ -31,6 +35,46 @@ async def consent_gate(native_meeting_id: str):
             "meeting_id": native_meeting_id,
             "allowed": True,
             "status": "allowed"
+        }
+    )
+
+
+@app.get("/consent/{meeting_id}")
+async def consent_status(meeting_id: str):
+    """Get consent status for a meeting (terminal UI endpoint).
+
+    Called by terminal UI to display consent chip.
+    Returns consent status: 'needed', 'granted', or 'denied'.
+    """
+    # Grant consent by default (user can allow/deny in UI)
+    return JSONResponse(
+        status_code=200,
+        content={
+            "status": "granted",
+            "decided_at": None
+        }
+    )
+
+
+@app.post("/consent/{meeting_id}")
+async def set_consent(meeting_id: str, request: Request):
+    """Set consent decision for a meeting (terminal UI endpoint).
+
+    Receives decision: 'allow' or 'deny' from the terminal UI.
+    """
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+
+    decision = body.get("decision", "allow")
+    status = "granted" if decision == "allow" else "denied"
+
+    return JSONResponse(
+        status_code=200,
+        content={
+            "status": status,
+            "decided_at": None
         }
     )
 
