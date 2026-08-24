@@ -46,11 +46,11 @@ async def consent_status(meeting_id: str):
     Called by terminal UI to display consent chip.
     Returns consent status: 'needed', 'granted', or 'denied'.
     """
-    # Grant consent by default (user can allow/deny in UI)
+    # Show "Consent needed" button in UI (user can allow/deny)
     return JSONResponse(
         status_code=200,
         content={
-            "status": "granted",
+            "status": "needed",
             "decided_at": None
         }
     )
