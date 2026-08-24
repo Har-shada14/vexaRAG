@@ -340,6 +340,10 @@ services:
       - MINIO_SECRET_KEY=${MINIO_SECRET_KEY:-vexa-secret-key}
       - MINIO_BUCKET=${MINIO_BUCKET:-vexa}
       - MINIO_SECURE=${MINIO_SECURE:-false}
+      # Teams speaker enrichment — auto-refresh token using Azure AD credentials
+      - AZURE_CLIENT_ID=${AZURE_CLIENT_ID:-}
+      - AZURE_CLIENT_SECRET=${AZURE_CLIENT_SECRET:-}
+      - AZURE_TENANT_ID=${AZURE_TENANT_ID:-}
       - LOG_LEVEL=${LOG_LEVEL:-info}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8080/health').status==200 else 1)"]
@@ -357,6 +361,25 @@ services:
         condition: service_healthy
       minio-init:
         condition: service_completed_successfully
+    networks: [vexa]
+    restart: unless-stopped
+
+  # Consent service — per-meeting consent gate for bot spawn (GET /consent/{id}/gate)
+  # Unset CONSENT_SERVICE_URL in .env to disable; configured here as docker service.
+  consent:
+    build:
+      context: ../../custom-backend/projects
+      dockerfile: Dockerfile
+    image: vexa-consent-service:${IMAGE_TAG:-dev}
+    ports:
+      - "127.0.0.1:9102:9102"
+    environment:
+      - LOG_LEVEL=${LOG_LEVEL:-info}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:9102/health').status==200 else 1)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
     networks: [vexa]
     restart: unless-stopped
 
@@ -507,16 +530,16 @@ services:
       - NEXTAUTH_SECRET=${NEXTAUTH_SECRET:-dev-nextauth-secret}
       # Public origin when self-hosting behind a domain/reverse-proxy (e.g. https://vexa.example.com).
       # Empty by default (localhost). Setting an https:// value also flips auth cookies to Secure.
-      - NEXTAUTH_URL=${NEXTAUTH_URL:-}
+      - NEXTAUTH_URL=${NEXTAUTH_URL:-http://localhost:13000}
       # OAuth login providers (NextAuth). Each provider self-gates on its creds: set BOTH the id and
       # secret to expose that sign-in button on the login page; leave empty to hide it (the dev
       # type-any-email login still works). Register the redirect URI in the provider console:
       #   Google    → ${NEXTAUTH_URL}/api/auth/callback/google
       #   Microsoft → ${NEXTAUTH_URL}/api/auth/callback/microsoft
-      - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}
-      - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET:-}
-      - MICROSOFT_CLIENT_ID=${MICROSOFT_CLIENT_ID:-}
-      - MICROSOFT_CLIENT_SECRET=${MICROSOFT_CLIENT_SECRET:-}
+      - GOOGLE_CLIENT_ID=
+      - GOOGLE_CLIENT_SECRET=
+      - MICROSOFT_CLIENT_ID=
+      - MICROSOFT_CLIENT_SECRET=
       # Microsoft tenant: "common" = work/school + personal accounts; or a specific tenant id for org-only.
       - MICROSOFT_TENANT_ID=${MICROSOFT_TENANT_ID:-common}
     healthcheck:
