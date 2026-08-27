@@ -80,3 +80,37 @@ async def fetch_attendees(platform: str, native_meeting_id: str) -> List[Attende
     data = (r.json() or {}).get("data") or {}
     attendees = data.get("attendees") or []
     return [a for a in attendees if isinstance(a, dict) and a.get("email")]
+
+
+async def fetch_observed_attendee_names(platform: str, native_meeting_id: str) -> List[str]:
+    """Names the BOT ITSELF observed rendered in the meeting UI (`data.observed_attendees` —
+    e.g. Teams roster names via @vexa/teams-capture's getRoster(), reported on the terminal
+    lifecycle event; see meeting-api's lifecycle/machine.py `observed_attendees` field).
+
+    Deliberately a SEPARATE function from fetch_attendees, not a merge: this source carries NO
+    email (a display name is all the platform UI ever gives the bot), so it can never be
+    deduplicated against Person.email the way a calendar attendee is — the caller
+    (extraction.sync_meeting) must route these through the weaker name-only identity path
+    (extraction._get_or_create_person_by_name_only), never conflate the two. Same
+    meeting-api round-trip as fetch_attendees (the transcript endpoint's full `data`), so no new
+    HTTP call shape — just a different key read from the SAME response."""
+    url = f"{MEETING_API_URL.rstrip('/')}/transcripts/{platform}/{native_meeting_id}"
+    try:
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            r = await client.get(url, headers={"x-user-id": SYNC_USER_ID})
+    except Exception as e:  # noqa: BLE001
+        raise MeetingApiUnavailable(f"meeting-api unreachable: {e}") from e
+    if r.status_code != 200:
+        raise MeetingApiUnavailable(f"meeting-api returned {r.status_code} for {url}: {r.text[:300]}")
+    data = (r.json() or {}).get("data") or {}
+    observed = data.get("observed_attendees") or []
+    names: List[str] = []
+    seen: set = set()
+    for a in observed:
+        name = (a.get("name") if isinstance(a, dict) else None) or ""
+        name = name.strip()
+        if not name or name.lower() in seen:
+            continue
+        seen.add(name.lower())
+        names.append(name)
+    return names

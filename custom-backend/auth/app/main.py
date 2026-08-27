@@ -7,6 +7,7 @@ import logging
 from datetime import datetime, timezone
 
 from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 
 from .db import Base, engine, get_db
@@ -24,6 +25,15 @@ from .security import (
 logger = logging.getLogger("auth")
 
 app = FastAPI(title="auth")
+
+# Add CORS middleware
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],  # Allow all origins (dev only)
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 Base.metadata.create_all(bind=engine)
 
@@ -66,7 +76,25 @@ def register(body: RegisterIn, db: Session = Depends(get_db)):
 
 
 def _issue_tokens(db: Session, user: User) -> TokenOut:
-    access_token, expires_at = create_access_token(user_id=user.id, email=user.email)
+    # Get default department for user (for now, just use first standard department)
+    # In production, this would be based on user's actual department assignment
+    default_department_id = None
+    try:
+        # Try to get first standard department from knowledge-graph's RBAC system
+        # For demo purposes, generate a placeholder ID
+        default_department_id = "hr-department"  # Placeholder for demo
+        default_role = "member"
+    except Exception:
+        # Fall back if departments aren't available
+        default_department_id = None
+        default_role = None
+
+    access_token, expires_at = create_access_token(
+        user_id=user.id,
+        email=user.email,
+        department_id=default_department_id,
+        role=default_role
+    )
     refresh_raw = new_opaque_token()
     db.add(RefreshToken(
         user_id=user.id, token_hash=hash_opaque_token(refresh_raw),

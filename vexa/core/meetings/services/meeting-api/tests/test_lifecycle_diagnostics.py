@@ -254,3 +254,36 @@ def test_healthy_meeting_carries_no_stt_fault():
         "completion_reason": "stopped",
     })[-1]
     assert "stt_fault" not in final["data"]
+
+
+def test_observed_attendees_reported_by_the_bot_persist_on_the_meeting():
+    """The bot-observed roster (Teams roster names, no calendar invite involved at all) rides
+    the terminal event exactly like stt_fault — additive, no schema/seal bump needed."""
+    terminal = {
+        "connection_id": "sess-uid", "status": "completed", "exit_code": 0,
+        "completion_reason": "stopped",
+        "observed_attendees": [{"name": "Dipali"}, {"name": "Me"}],
+    }
+    conforms(terminal, "LifecycleEvent")  # still a conforming event — additive field
+
+    client, app, deliveries = _client()
+    final = _drive(client, JOINING, ACTIVE, terminal)[-1]
+
+    assert final["meeting_status"] == "completed"
+    assert final["data"]["observed_attendees"] == [{"name": "Dipali"}, {"name": "Me"}]
+
+    status_hooks = [d for d in deliveries if d["event_type"] == "meeting.status_change"]
+    assert status_hooks[-1]["data"]["meeting"]["data"]["observed_attendees"] == [
+        {"name": "Dipali"}, {"name": "Me"},
+    ]
+
+
+def test_meeting_without_bot_observed_names_carries_no_observed_attendees():
+    """Negative control: the field appears ONLY when the bot actually reported names (e.g. a
+    platform teams-capture has no roster reader for, or a meeting where nobody ever rendered)."""
+    client, app, deliveries = _client()
+    final = _drive(client, JOINING, ACTIVE, {
+        "connection_id": "sess-uid", "status": "completed", "exit_code": 0,
+        "completion_reason": "stopped",
+    })[-1]
+    assert "observed_attendees" not in final["data"]

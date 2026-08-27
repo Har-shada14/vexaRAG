@@ -91,7 +91,10 @@ export async function startStreamingDictation(opts: StreamingDictationOptions = 
   };
 
   const transcribeWindow = async (pcm: Float32Array): Promise<{ text: string; words: SttWord[] }> => {
-    const q = confirmedText ? `?prompt=${encodeURIComponent(confirmedText.slice(-400))}` : "";
+    const params = new URLSearchParams();
+    params.append("language", "en");  // Force English language detection
+    if (confirmedText) params.append("prompt", confirmedText.slice(-400));
+    const q = params.toString() ? `?${params.toString()}` : "";
     const r = await fetch(`/api/stt${q}`, { method: "POST", headers: { "Content-Type": "audio/wav" }, body: pcmToWav(pcm) });
     const d = (await r.json().catch(() => ({}))) as { text?: string; words?: SttWord[]; error?: string };
     if (!r.ok) throw new Error(d.error || `transcription failed (${r.status})`);

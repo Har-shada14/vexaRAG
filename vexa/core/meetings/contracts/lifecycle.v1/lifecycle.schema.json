@@ -38,6 +38,7 @@
           }
         },
         "speaker_events": { "type": "array" },
+        "observed_attendees": { "type": "array", "description": "terminal: names the bot itself observed rendered in the meeting UI (no email — a display name is all the platform UI gives it), independent of any calendar invite" },
         "timestamp": { "type": "string", "description": "ISO8601 emit time — the real bot sends it on every callback" },
         "error_details": { "type": "string", "description": "terminal: free-text error context from the bot" }
       }

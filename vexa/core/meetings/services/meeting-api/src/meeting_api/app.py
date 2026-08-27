@@ -31,8 +31,8 @@ import time
 from collections import deque
 from typing import Optional
 
-from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse, RedirectResponse
 
 from . import bot_spawn as _bot_spawn
 from . import recordings as _recordings
@@ -179,6 +179,15 @@ def create_app(
     # calendar-sync user edges (async callables from the composition root; None → routes 503)
     calendar_sync_now: Optional["object"] = None,
     calendar_sync_status: Optional["object"] = None,
+    # Google Calendar OAuth (the deployment-wide "connect your calendar via Google" consent
+    # flow — additional to the ICS path above, see calendar_sync/google_calendar.py). None →
+    # routes 503 (composition root didn't wire the edge, e.g. standalone/test app).
+    google_calendar_oauth_start: Optional["object"] = None,
+    google_calendar_oauth_callback: Optional["object"] = None,
+    # Teams speaker enrichment (post-meeting Graph API diarization) — async callable.
+    # None → enrichment skipped (composition root didn't wire it).
+    speaker_enricher: Optional["object"] = None,
+    session_factory: Optional["object"] = None,
 ) -> FastAPI:
     """Build the unified meeting-api app from the injected ports.
 
@@ -233,8 +242,10 @@ def create_app(
     app.state.delivery_ledger = delivery_ledger
     # The lifecycle callback publishes each persisted FSM advance to bm:meeting:{id}:status so the
     # gateway /ws (which SUBSCRIBEs that channel) forwards a ws.v1 BotStatus frame to the dashboard.
-    _mount_lifecycle(app, sink, meeting_repo, webhook_sink, redis, transcript_finalizer,
-                     delivery_ledger)
+    _mount_lifecycle(
+        app, sink, meeting_repo, webhook_sink, redis, transcript_finalizer,
+        delivery_ledger, speaker_enricher, session_factory,
+    )
 
     # --- bot_spawn: POST /bots (invocation.v1 + runtime.v1) ---
     app.include_router(_bot_spawn.build_router(meeting_repo, runtime))
@@ -265,6 +276,32 @@ def create_app(
 
     # --- webhooks: GET /webhooks/deliveries — the per-user delivery history the dashboard reads (#841) ---
     app.include_router(_build_webhooks_router(delivery_ledger))
+
+    # --- Teams Graph API token storage (for speaker enrichment) ---
+    if session_factory is not None:
+        @app.post("/internal/platform/teams-token")
+        async def store_teams_token(request: Request):
+            """Store Microsoft Graph tokens (access + refresh) for Teams speaker enrichment.
+
+            Called by terminal's auth flow after Azure AD login.
+            Request body: {"access_token": "...", "refresh_token": "..."}
+            """
+            from .collector.teams_credential_store import store_access_token, store_refresh_token
+            try:
+                body = await request.json()
+                access_token = body.get("access_token")
+                refresh_token = body.get("refresh_token")
+
+                if not access_token:
+                    return {"ok": False, "error": "missing access_token"}
+
+                await store_access_token(session_factory, access_token)
+                if refresh_token:
+                    await store_refresh_token(session_factory, refresh_token)
+
+                return {"ok": True}
+            except Exception as e:
+                return {"ok": False, "error": str(e)}
 
     return app
 
@@ -319,6 +356,8 @@ def _mount_lifecycle(
     redis: "object" = None,
     transcript_finalizer: "object" = None,
     delivery_ledger: "object" = None,
+    speaker_enricher: "object" = None,
+    session_factory: "object" = None,
 ) -> None:
     """Register the lifecycle.v1 callback route on the unified app (the lifecycle receiver's
     ``/bots/internal/callback/lifecycle`` handler, sharing the app's TraceMiddleware).
@@ -527,6 +566,29 @@ def _mount_lifecycle(
                 log_event("transcript_finalize_failed", audience="system", level="warning",
                           span="lifecycle.callback",
                           fields={"meeting_id": terminal_meeting_id, "error": str(e)})
+        # Teams speaker diarization: enrich segments with official names from Graph API
+        if (
+            terminal_advanced
+            and isinstance(meeting_row, dict)
+            and speaker_enricher is not None
+            and session_factory is not None
+            and meeting_row.get("platform") == "teams"
+        ):
+            try:
+                enriched = await speaker_enricher(
+                    session_factory=session_factory,
+                    meeting_id=meeting_row["id"],
+                    platform=meeting_row.get("platform"),
+                    native_meeting_id=meeting_row.get("native_meeting_id"),
+                )
+                if enriched > 0:
+                    log_event("teams_speaker_enrichment_completed", audience="system",
+                              span="lifecycle.callback",
+                              fields={"meeting_id": meeting_row["id"], "enriched": enriched})
+            except Exception as e:  # noqa: BLE001 — enrichment is best-effort
+                log_event("teams_speaker_enrichment_failed", audience="system", level="warning",
+                          span="lifecycle.callback",
+                          fields={"meeting_id": meeting_row["id"], "error": str(e)})
         if terminal_advanced and isinstance(meeting_row, dict):
             data = dict(meeting_row.get("data") or {})
             provenance = build_service_provenance({**meeting_row, "data": data})
@@ -759,6 +821,35 @@ def _mount_lifecycle(
             body, transition_source=TransitionSource.BOT_CALLBACK
         )
         return JSONResponse(status_code=status_code, content=content)
+
+    # Google Calendar OAuth — the one-time human browser consent (mirrors custom-backend/
+    # email-sender's /oauth/gmail/start + /callback exactly: ungated, deployment-wide, meant to
+    # be opened directly in the operator's OWN browser, never called by another service). No
+    # X-User-Id / API-key gate — same reasoning as that precedent: a stored refresh token here
+    # authorizes reading ONE Google account's calendar, not acting on behalf of any Vexa user.
+    @app.get("/oauth/google-calendar/start")
+    async def google_calendar_oauth_start_route():
+        if google_calendar_oauth_start is None:
+            raise HTTPException(status_code=503, detail="Google Calendar OAuth is not available")
+        try:
+            url = await google_calendar_oauth_start()
+        except Exception as e:  # noqa: BLE001 — surfaced to the human in the browser, not a stack trace
+            raise HTTPException(status_code=503, detail=str(e))
+        return RedirectResponse(url)
+
+    @app.get("/oauth/google-calendar/callback")
+    async def google_calendar_oauth_callback_route(code: Optional[str] = None, error: Optional[str] = None):
+        if error:
+            raise HTTPException(status_code=400, detail=f"Google denied the request: {error}")
+        if not code:
+            raise HTTPException(status_code=400, detail="missing ?code from Google's redirect")
+        if google_calendar_oauth_callback is None:
+            raise HTTPException(status_code=503, detail="Google Calendar OAuth is not available")
+        try:
+            await google_calendar_oauth_callback(code)
+        except Exception as e:  # noqa: BLE001
+            raise HTTPException(status_code=502, detail=str(e))
+        return {"connected": True}
 
     @app.post("/runtime/callback")
     async def runtime_callback(request: Request) -> JSONResponse:

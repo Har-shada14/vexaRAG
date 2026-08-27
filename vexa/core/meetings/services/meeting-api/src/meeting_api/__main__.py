@@ -89,7 +89,7 @@ def build_production_app():
     # checks detect a dead peer, connect timeout bounds re-dial, retry_on_timeout re-issues once.
     redis_client = aioredis.from_url(
         redis_url, decode_responses=True,
-        socket_timeout=10, socket_connect_timeout=5, socket_keepalive=True,
+        socket_timeout=30, socket_connect_timeout=5, socket_keepalive=True,
         health_check_interval=30, retry_on_timeout=True,
     )
 
@@ -176,6 +176,31 @@ def build_production_app():
         from .calendar_sync import read_stamp
         return await read_stamp(redis_client, user_id)
 
+    # Google Calendar OAuth — the one-time human consent flow (GET /oauth/google-calendar/start
+    # + /callback). Deployment-wide (no user_id): mirrors custom-backend/email-sender's Gmail
+    # OAuth exactly. Storage is the existing platform_settings table (google_credential_store.py)
+    # — no new table/migration.
+    async def _google_calendar_oauth_start() -> str:
+        from .calendar_sync.google_calendar import oauth_start_url
+
+        return oauth_start_url()
+
+    async def _google_calendar_oauth_callback(code: str) -> None:
+        from .calendar_sync.google_calendar import exchange_code_for_refresh_token
+        from .calendar_sync.google_credential_store import store_refresh_token
+
+        refresh_token = await exchange_code_for_refresh_token(code)
+        await store_refresh_token(session_factory, refresh_token)
+
+    # Teams speaker enrichment — post-meeting Graph API diarization (lifecycle handler calls this
+    # when a Teams meeting reaches COMPLETED, enriching segments with official Microsoft Teams
+    # speaker names). Matches diarized "Speaker" segments to real participant names from the
+    # official meeting transcript via timestamp-based alignment. Best-effort: failures are logged
+    # but never fail the meeting callback.
+    async def _speaker_enricher(session_factory, meeting_id, platform, native_meeting_id):
+        from .collector.teams_enrichment import enrich_meeting_segments
+        return await enrich_meeting_segments(session_factory, meeting_id, platform, native_meeting_id)
+
     app = create_app(
         transcript_store=transcript_store,
         redis=segment_bus,
@@ -192,6 +217,10 @@ def build_production_app():
         transcript_finalizer=_transcript_finalizer,
         calendar_sync_now=_calendar_sync_now,
         calendar_sync_status=_calendar_sync_status,
+        google_calendar_oauth_start=_google_calendar_oauth_start,
+        google_calendar_oauth_callback=_google_calendar_oauth_callback,
+        speaker_enricher=_speaker_enricher,
+        session_factory=session_factory,
     )
 
     _attach_background_loops(
@@ -529,21 +558,41 @@ def _attach_background_loops(
             pass
 
     async def _calendar_sync_loop() -> None:
-        if not (admin_api_url and internal_secret):
-            return
         if not hasattr(transcript_store, "create_planned_meeting"):
             return
-        from .calendar_sync import fetch_configs, run_user_sync, store_stamp
+        from .calendar_sync import fetch_configs, run_google_sync, run_user_sync, store_stamp
+        from .calendar_sync.google_credential_store import get_refresh_token
+
+        # The user a Google-Calendar-sourced meeting is attributed to (deployment-wide OAuth has
+        # no per-request user_id the way the ICS path's admin-api config does — see
+        # google_calendar.py's module docstring: one deployment, one connected Google account).
+        google_sync_user_id = int(os.getenv("CALENDAR_GOOGLE_SYNC_USER_ID", "1"))
 
         async def _tick():
-            configs = await fetch_configs(admin_api_url, internal_secret)
-            for cfg in configs or []:
-                try:  # one bad feed never stalls the sweep
-                    stamp = await run_user_sync(transcript_store, cfg, publish=_cal_publish)
+            # ICS path — unchanged, still gated on admin-api's per-user feed config being reachable.
+            if admin_api_url and internal_secret:
+                configs = await fetch_configs(admin_api_url, internal_secret)
+                for cfg in configs or []:
+                    try:  # one bad feed never stalls the sweep
+                        stamp = await run_user_sync(transcript_store, cfg, publish=_cal_publish)
+                    except Exception:
+                        log.exception("calendar sync failed for user %s", cfg.get("user_id"))
+                        continue
+                    await store_stamp(redis_client, cfg["user_id"], stamp)
+
+            # Google Calendar OAuth path — ADDITIONAL, independent of the ICS config above (see
+            # google_calendar.py's module docstring for why both exist side by side). Only runs
+            # once a human has completed GET /oauth/google-calendar/start.
+            refresh_token = await get_refresh_token(session_factory)
+            if refresh_token:
+                try:
+                    stamp = await run_google_sync(
+                        transcript_store, google_sync_user_id, refresh_token, publish=_cal_publish,
+                    )
                 except Exception:
-                    log.exception("calendar sync failed for user %s", cfg.get("user_id"))
-                    continue
-                await store_stamp(redis_client, cfg["user_id"], stamp)
+                    log.exception("Google Calendar sync failed")
+                else:
+                    await store_stamp(redis_client, google_sync_user_id, stamp)
 
         while True:
             try:

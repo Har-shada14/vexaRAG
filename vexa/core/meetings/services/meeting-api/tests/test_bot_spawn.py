@@ -145,6 +145,34 @@ async def test_request_bot_dedup_raises(monkeypatch):
         await request_bot(repo, runtime, **kw)
 
 
+async def test_request_bot_dedup_blocks_stopping_state(monkeypatch):
+    """A meeting in 'stopping' state (user-stop in-flight) blocks new joins.
+
+    This prevents the 'bot already in meeting' false positive when a bot leaves
+    unexpectedly while the stop request is still in flight. The meeting should stay
+    blocked until the terminal state (completed/failed) is reached."""
+    monkeypatch.setenv("TRANSCRIPTION_SERVICE_URL", "https://stt.vexa.ai")
+    monkeypatch.setenv("TRANSCRIPTION_SERVICE_TOKEN", "tok-test")
+    from meeting_api.bot_spawn import DuplicateMeeting
+
+    repo = InMemoryMeetingRepo()
+    runtime = FakeRuntimeClient()
+    kw = dict(user_id=USER, platform="google_meet", native_meeting_id="stopping-test",
+              redis_url="r", token_secret=SECRET)
+
+    # Create the initial meeting
+    meeting1 = await request_bot(repo, runtime, **kw)
+    assert meeting1["status"] == "requested"
+
+    # Manually set the meeting to 'stopping' state (simulates a user stop in-flight)
+    meeting_id = meeting1["id"]
+    repo._meetings[meeting_id]["status"] = "stopping"
+
+    # Attempt to spawn a new bot for the same meeting — should be blocked by dedup
+    with pytest.raises(DuplicateMeeting):
+        await request_bot(repo, runtime, **kw)
+
+
 async def test_request_bot_quota_propagates(monkeypatch):
     monkeypatch.setenv("TRANSCRIPTION_SERVICE_URL", "https://stt.vexa.ai")
     monkeypatch.setenv("TRANSCRIPTION_SERVICE_TOKEN", "tok-test")

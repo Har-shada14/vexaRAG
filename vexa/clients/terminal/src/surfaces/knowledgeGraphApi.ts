@@ -6,7 +6,10 @@ import { getJson } from "./apiClient";
 export interface Person {
   person_id: string;
   name: string | null;
-  email: string;
+  // Nullable: a bot-observed-only person (a name the bot read off the meeting UI, e.g. Teams'
+  // roster, with no calendar invite involved at all) has no email — the platform UI never gives
+  // the bot one. See custom-backend/knowledge-graph's models.py::Person docstring.
+  email: string | null;
 }
 
 // `GraphHome.people` items only — decorated with display-only counts computed server-side in

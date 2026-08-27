@@ -8,7 +8,9 @@ from pydantic import BaseModel
 class PersonOut(BaseModel):
     person_id: str
     name: Optional[str] = None
-    email: str
+    # Nullable: a bot-observed-only person (a Teams roster name with no calendar invite at all —
+    # see models.py::Person's docstring) has no email; the platform UI never gives the bot one.
+    email: Optional[str] = None
 
     model_config = {"from_attributes": True}
 

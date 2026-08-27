@@ -4,10 +4,11 @@ os.environ["KG_DATABASE_URL"] = "sqlite:///:memory:"
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
+from sqlalchemy import func  # noqa: E402
 
 from app import extraction, main, meeting_client, notes_client  # noqa: E402
 from app.db import Base, SessionLocal, engine  # noqa: E402
-from app.models import ActionItem, Decision, IngestedMeeting, Meeting, Person  # noqa: E402
+from app.models import ActionItem, Decision, IngestedMeeting, Meeting, Person, meeting_attendee  # noqa: E402
 
 Base.metadata.create_all(bind=engine)
 
@@ -28,6 +29,18 @@ def _clean_tables():
     finally:
         db.close()
     yield
+
+
+@pytest.fixture(autouse=True)
+def _no_observed_attendees_by_default(monkeypatch):
+    """fetch_observed_attendee_names (the bot-observed-roster source, no email) makes its own
+    meeting-api round-trip independent of fetch_attendees — every existing test that doesn't care
+    about it would otherwise hit a REAL network call. Default it to empty; a test exercising the
+    observed-attendee path overrides this with its own monkeypatch.setattr AFTER this fixture
+    runs, which wins (pytest applies fixtures before the test body)."""
+    async def _empty(platform, mid):
+        return []
+    monkeypatch.setattr(meeting_client, "fetch_observed_attendee_names", _empty)
 
 
 NOTES_FULL = {
@@ -201,6 +214,160 @@ async def test_query_person_action_items_across_meetings(monkeypatch):
     items = r.json()
     assert {i["text"] for i in items} == {"Task A", "Task B"}
     assert {i["meeting_title"] for i in items} == {"Meeting 1", "Meeting 2"}
+
+
+async def test_same_email_across_two_meetings_resolves_to_one_person_not_a_duplicate(monkeypatch):
+    """The exact 'schedule a second meeting with the same person' check: same attendee email on
+    two separately-ingested meetings must resolve to ONE Person row, and that person's graph
+    profile must list BOTH meetings under attended — not two duplicate Person records each
+    holding one. Exercises extraction._get_or_create_person's email-keyed lookup directly against
+    two real sync_meeting calls (not a seeded fixture), so this is the same code path a real
+    Google-Calendar-sourced meeting would run through."""
+    async def fake_fetch_notes(mid):
+        return {"m-dip-1": NOTES_EMPTY, "m-dip-2": NOTES_EMPTY}.get(mid) and {
+            **NOTES_EMPTY, "meeting_id": mid,
+        }
+
+    async def fake_fetch_attendees(platform, mid):
+        return [{"email": "dipali@example.com", "name": "Dipali"}]
+
+    monkeypatch.setattr(notes_client, "fetch_notes", fake_fetch_notes)
+    monkeypatch.setattr(meeting_client, "fetch_attendees", fake_fetch_attendees)
+
+    db = _db()
+    try:
+        await extraction.sync_meeting(db, native_meeting_id="m-dip-1", platform="google_meet",
+                                      title="1:1 with Dipali", start_time="2026-08-14T15:00:00Z")
+        await extraction.sync_meeting(db, native_meeting_id="m-dip-2", platform="google_meet",
+                                      title="Follow-up with Dipali", start_time="2026-08-21T15:00:00Z")
+        people = db.query(Person).filter(Person.email == "dipali@example.com").all()
+        assert len(people) == 1, "two meetings, same email, must not create a duplicate Person"
+        dipali_id = people[0].person_id
+    finally:
+        db.close()
+
+    r = client.get(f"/graph/person/{dipali_id}")
+    assert r.status_code == 200
+    body = r.json()
+    assert {m["title"] for m in body["meetings"]} == {"1:1 with Dipali", "Follow-up with Dipali"}
+
+
+async def test_bot_observed_name_only_attendee_creates_email_less_person(monkeypatch):
+    """The Teams-roster case: the bot observed 'Dipali' rendered in the meeting UI, but there was
+    no calendar invite at all — fetch_attendees returns nothing, fetch_observed_attendee_names
+    returns the roster name. Must NOT crash on the missing email, must create a real, linked
+    Person with email=None."""
+    async def fake_fetch_notes(mid):
+        return {**NOTES_EMPTY, "meeting_id": "m-teams-1"}
+
+    async def fake_fetch_attendees(platform, mid):
+        return []  # no calendar invite — nothing email-bearing at all
+
+    async def fake_fetch_observed(platform, mid):
+        return ["Dipali"]
+
+    monkeypatch.setattr(notes_client, "fetch_notes", fake_fetch_notes)
+    monkeypatch.setattr(meeting_client, "fetch_attendees", fake_fetch_attendees)
+    monkeypatch.setattr(meeting_client, "fetch_observed_attendee_names", fake_fetch_observed)
+
+    db = _db()
+    try:
+        result = await extraction.sync_meeting(
+            db, native_meeting_id="m-teams-1", platform="teams", title="Standup", start_time="2026-08-14T09:00:00Z",
+        )
+        assert result["attendees"] == 1
+
+        dipali = db.query(Person).filter(func.lower(Person.name) == "dipali").first()
+        assert dipali is not None
+        assert dipali.email is None
+        linked = {row.person_id for row in
+                  db.query(meeting_attendee).filter(meeting_attendee.c.meeting_id == "m-teams-1").all()}
+        assert dipali.person_id in linked
+    finally:
+        db.close()
+
+    # The API must serialize a null-email person without a 500 (schemas.py's PersonOut.email).
+    r = client.get(f"/graph/meeting/m-teams-1")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["attendees"] == [{"person_id": dipali.person_id, "name": "Dipali", "email": None}]
+
+
+async def test_bot_observed_name_matches_existing_email_person_not_a_duplicate(monkeypatch):
+    """The exact real-world case that motivated this: 'Dipali' already exists as a Person WITH
+    an email (from an earlier calendar-synced meeting). A later Teams meeting where the bot only
+    observed her display name (no calendar invite that time) must resolve to the SAME Person —
+    not create a second, email-less 'Dipali'."""
+    async def fake_fetch_notes(mid):
+        return {**NOTES_EMPTY, "meeting_id": mid}
+
+    async def fake_fetch_attendees_with_email(platform, mid):
+        return [{"email": "dipali@example.com", "name": "Dipali"}]
+
+    async def fake_fetch_attendees_none(platform, mid):
+        return []
+
+    async def fake_fetch_observed_none(platform, mid):
+        return []
+
+    async def fake_fetch_observed_dipali(platform, mid):
+        return ["Dipali"]
+
+    monkeypatch.setattr(notes_client, "fetch_notes", fake_fetch_notes)
+
+    db = _db()
+    try:
+        # Meeting 1: calendar-synced, Dipali has a real email.
+        monkeypatch.setattr(meeting_client, "fetch_attendees", fake_fetch_attendees_with_email)
+        monkeypatch.setattr(meeting_client, "fetch_observed_attendee_names", fake_fetch_observed_none)
+        await extraction.sync_meeting(db, native_meeting_id="m-cal-dipali", platform="google_meet",
+                                      title="Planning", start_time="2026-08-10T09:00:00Z")
+
+        # Meeting 2: Teams, no calendar invite, bot only observed her name.
+        monkeypatch.setattr(meeting_client, "fetch_attendees", fake_fetch_attendees_none)
+        monkeypatch.setattr(meeting_client, "fetch_observed_attendee_names", fake_fetch_observed_dipali)
+        await extraction.sync_meeting(db, native_meeting_id="m-teams-dipali", platform="teams",
+                                      title="Standup", start_time="2026-08-14T09:00:00Z")
+
+        dipalis = db.query(Person).filter(func.lower(Person.name) == "dipali").all()
+        assert len(dipalis) == 1, "the observed-only sighting must resolve to the existing emailed person"
+        assert dipalis[0].email == "dipali@example.com"
+        dipali_id = dipalis[0].person_id
+    finally:
+        db.close()
+
+    r = client.get(f"/graph/person/{dipali_id}")
+    assert r.status_code == 200
+    assert {m["title"] for m in r.json()["meetings"]} == {"Planning", "Standup"}
+
+
+async def test_two_observed_only_meetings_same_name_resolve_to_one_person(monkeypatch):
+    """Honest limitation check: with NO email at all, dedup is by exact case-insensitive name —
+    so the SAME name across two Teams-only meetings correctly links to one Person (this is the
+    mechanism working as designed), while a genuine name COLLISION between two different real
+    people would incorrectly merge them (documented in models.py::Person, not silently assumed
+    away)."""
+    async def fake_fetch_notes(mid):
+        return {**NOTES_EMPTY, "meeting_id": mid}
+
+    async def fake_fetch_attendees_none(platform, mid):
+        return []
+
+    async def fake_fetch_observed(platform, mid):
+        return ["Dipali"]
+
+    monkeypatch.setattr(notes_client, "fetch_notes", fake_fetch_notes)
+    monkeypatch.setattr(meeting_client, "fetch_attendees", fake_fetch_attendees_none)
+    monkeypatch.setattr(meeting_client, "fetch_observed_attendee_names", fake_fetch_observed)
+
+    db = _db()
+    try:
+        await extraction.sync_meeting(db, native_meeting_id="m-t1", platform="teams", title="Standup 1", start_time="2026-08-14T09:00:00Z")
+        await extraction.sync_meeting(db, native_meeting_id="m-t2", platform="teams", title="Standup 2", start_time="2026-08-21T09:00:00Z")
+        people = db.query(Person).filter(func.lower(Person.name) == "dipali").all()
+        assert len(people) == 1
+    finally:
+        db.close()
 
 
 async def test_list_meetings_returns_ingested_meetings(monkeypatch):

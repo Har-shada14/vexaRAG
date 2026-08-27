@@ -318,6 +318,9 @@ services:
       # Custom-backend consent gate (request_bot step 0, both POST /bots and the auto-join sweep) —
       # unset means the gate is OFF (a vanilla deployment). See bot_spawn/README.md.
       - CONSENT_SERVICE_URL=${CONSENT_SERVICE_URL:-}
+      # Custom-backend notes service webhook (lifecycle callback when meetings complete) —
+      # unset means notes generation is disabled. Notes service generates summaries, decisions, action items.
+      - NOTES_SERVICE_URL=${NOTES_SERVICE_URL:-}
       # Deployment-level defaults for a spawn's transcribe/recording flags when the request does not
       # say (config.v1 `defaulted` keys). TRANSCRIBE_ENABLED=false makes a no-STT deployment spawn
       # capture-only bots instead of 503-ing every default POST /bots.
@@ -344,6 +347,9 @@ services:
       - AZURE_CLIENT_ID=${AZURE_CLIENT_ID:-}
       - AZURE_CLIENT_SECRET=${AZURE_CLIENT_SECRET:-}
       - AZURE_TENANT_ID=${AZURE_TENANT_ID:-}
+      # Azure AD Object ID of the Teams meeting organizer (for speaker diarization)
+      # Set this in .env file: AZURE_ADMIN_USER_ID=your-azure-object-id
+      - AZURE_ADMIN_USER_ID=${AZURE_ADMIN_USER_ID:-}
       - LOG_LEVEL=${LOG_LEVEL:-info}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8080/health').status==200 else 1)"]

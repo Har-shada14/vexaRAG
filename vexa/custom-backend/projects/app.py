@@ -15,6 +15,9 @@ from fastapi.responses import JSONResponse
 
 app = FastAPI(title="Consent Service")
 
+# In-memory store for consent decisions: {meeting_id: "granted" | "denied"}
+consent_decisions = {}
+
 
 @app.get("/health")
 async def health():
@@ -46,11 +49,11 @@ async def consent_status(meeting_id: str):
     Called by terminal UI to display consent chip.
     Returns consent status: 'needed', 'granted', or 'denied'.
     """
-    # Show "Consent needed" button in UI (user can allow/deny)
+    status = consent_decisions.get(meeting_id, "needed")
     return JSONResponse(
         status_code=200,
         content={
-            "status": "needed",
+            "status": status,
             "decided_at": None
         }
     )
@@ -69,6 +72,9 @@ async def set_consent(meeting_id: str, request: Request):
 
     decision = body.get("decision", "allow")
     status = "granted" if decision == "allow" else "denied"
+
+    # Store the decision
+    consent_decisions[meeting_id] = status
 
     return JSONResponse(
         status_code=200,

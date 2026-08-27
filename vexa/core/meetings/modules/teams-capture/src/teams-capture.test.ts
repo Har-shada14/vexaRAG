@@ -8,6 +8,7 @@
  */
 import {
   createTeamsChat,
+  createTeamsSpeakers,
   teamsParticipantSelectors,
   teamsNameSelectors,
   teamsParticipantIdSelectors,
@@ -39,6 +40,8 @@ function compile(selector: string): Cond { const gs = selector.split(',').map((s
 
 class FakeEl {
   tag: string; attrs: Record<string, string>; ownText: string; kids: FakeEl[]; parentElement: FakeEl | null = null;
+  dataset: Record<string, any> = {}; // observeParticipant()'s vexaObserverAttached/vexaGeneratedId writes land here
+  isConnected = true;
   constructor(tag: string, attrs: Record<string, string> = {}, kids: FakeEl[] = [], text = '') {
     this.tag = tag.toLowerCase(); this.attrs = attrs; this.kids = kids; this.ownText = text;
     for (const k of kids) k.parentElement = this;
@@ -65,6 +68,8 @@ const g = globalThis as any;
 g.MutationObserver = class { observe() {} disconnect() {} };
 g.window = { setInterval: () => 1 as any, clearInterval: () => {} };
 g.setInterval = g.window.setInterval; g.clearInterval = g.window.clearInterval;
+g.requestAnimationFrame = () => 1 as any; g.cancelAnimationFrame = () => {};
+g.HTMLElement = FakeEl; // scanAndObserveAll()/getRoster() gate on `el instanceof HTMLElement`
 const setDoc = (root: FakeEl) => { g.document = makeDocument(root); };
 
 function firstChatMessage(root: FakeEl): { sender: string; text: string } | undefined {
@@ -106,6 +111,127 @@ check('container selectors fall back to body', teamsMeetingContainerSelectors.in
   const got = firstChatMessage(e('body', {}, [ e('div', { 'data-tid': 'chat-pane-list' }, [ wrapper ]) ]));
   check('chat: sender climbed from the group wrapper', got?.sender === 'Tariq B');
   check('chat: text intact', got?.text === 'the actual message text');
+}
+
+// ── getRoster(): full-roster capture is NOT gated by hasRequiredSignal (voice-level outline) ──
+{
+  // A speaking participant: carries the voice-level-outline signal — observeParticipant()
+  // (the speaking-detection path) WOULD pick this one up too.
+  const speakingTile = e('div', { 'data-tid': 'video-tile' }, [
+    t('span', 'Alex Speaking', { 'data-tid': 'display-name' }),
+    e('div', { 'data-tid': 'voice-level-stream-outline' }),
+  ]);
+  // A silent participant: NO voice-level-outline element anywhere in the tile — this is exactly
+  // the shape hasRequiredSignal() rejects, so the speaking-detection path never observes it.
+  const silentTile = e('div', { 'data-tid': 'video-tile' }, [
+    t('span', 'Dipali Silent', { 'data-tid': 'display-name' }),
+  ]);
+  setDoc(e('body', {}, [speakingTile, silentTile]));
+
+  const speakers = createTeamsSpeakers({ onSpeaking: () => {} });
+  const roster = speakers.getRoster();
+  speakers.destroy();
+
+  check('getRoster: includes the speaking (signal-carrying) participant', roster.includes('Alex Speaking'));
+  check('getRoster: includes the SILENT (no voice-level-outline) participant — the gate this fixes', roster.includes('Dipali Silent'));
+  check('getRoster: exactly the two real participants, no phantom entries', roster.length === 2);
+}
+{
+  // The bot's own tile must never be reported as an attendee.
+  const selfTile = e('div', { 'data-tid': 'video-tile' }, [t('span', 'VexaBot-abc123', { 'data-tid': 'display-name' })]);
+  const otherTile = e('div', { 'data-tid': 'video-tile' }, [t('span', 'Real Person', { 'data-tid': 'display-name' })]);
+  setDoc(e('body', {}, [selfTile, otherTile]));
+  const speakers = createTeamsSpeakers({ onSpeaking: () => {}, selfName: 'VexaBot-abc123' });
+  const roster = speakers.getRoster();
+  speakers.destroy();
+  check('getRoster: excludes the bot\'s own name (selfName)', !roster.includes('VexaBot-abc123'));
+  check('getRoster: still includes the real participant', roster.includes('Real Person'));
+}
+
+// ── extractName() widened fallbacks — reproduces the real 2026-08-17 demo-meeting bug: a
+// signal-bearing tile (hasRequiredSignal true, so observeParticipant() DOES track it) whose
+// subtree contains none of teamsNameSelectors — extractNameFromDescendants alone resolves to
+// '', which used to mean emit() drops every hint and the whole transcript collapses onto
+// pipeline.ts's generic 'Speaker' fallback. Verified via getSpeaking(), which reads the SAME
+// identity.name extractName() resolves — no debounce/timer involved, so this is synchronous. ──
+{
+  // Own-attribute case: the tile itself carries the name as its own aria-label — nothing
+  // nested inside it matches any teamsNameSelectors entry at all.
+  const tile = e('div', { 'data-tid': 'video-tile', 'aria-label': 'Jordan Speaking' }, [
+    e('div', { 'data-tid': 'voice-level-stream-outline', class: 'vdi-frame-occlusion' }),
+  ]);
+  setDoc(e('body', {}, [tile]));
+  const speakers = createTeamsSpeakers({ onSpeaking: () => {} });
+  const speaking = speakers.getSpeaking();
+  speakers.destroy();
+  check('extractName: resolves a name from the tile\'s OWN aria-label when no descendant matches', speaking.includes('Jordan Speaking'));
+}
+{
+  // Ancestor case: neither the tile nor its own attributes carry a name — the name-bearing
+  // row is a close ANCESTOR wrapping the tile instead (a shallow nesting shape reported live).
+  const tile = e('div', { 'data-tid': 'video-tile' }, [
+    e('div', { 'data-tid': 'voice-level-stream-outline', class: 'vdi-frame-occlusion' }),
+  ]);
+  const row = e('div', { 'data-tid': 'roster-item' }, [
+    t('span', 'Morgan Lee', { 'data-tid': 'display-name' }),
+    tile,
+  ]);
+  setDoc(e('body', {}, [row]));
+  const speakers = createTeamsSpeakers({ onSpeaking: () => {} });
+  const speaking = speakers.getSpeaking();
+  speakers.destroy();
+  check('extractName: resolves a name from a shallow ANCESTOR when the tile itself has none', speaking.includes('Morgan Lee'));
+}
+{
+  // Negative control: still unresolvable after every fallback → no hint, not a fabricated name.
+  const tile = e('div', { 'data-tid': 'video-tile' }, [
+    e('div', { 'data-tid': 'voice-level-stream-outline', class: 'vdi-frame-occlusion' }),
+  ]);
+  setDoc(e('body', {}, [e('div', {}, [tile])]));
+  const speakers = createTeamsSpeakers({ onSpeaking: () => {} });
+  const speaking = speakers.getSpeaking();
+  speakers.destroy();
+  // getSpeaking() reports a blank placeholder for a "speaking" id whose name never resolved
+  // (pre-existing, orthogonal behavior) — what THIS guards is that extractName never fabricates
+  // a non-empty name out of nothing.
+  check('extractName: stays empty (no fabricated name) when truly unresolvable', speaking.filter(Boolean).length === 0);
+}
+
+// ── extractName() data-acc-element-id cross-reference — reproduces the real 2026-08-17 demo
+// (meeting 457080427132050) captured by logUnresolvedNameProbe: the signal-bearing element was
+// an a11y "arrow-navigator" `menuitem` PROXY node (no name in itself, descendants, or ancestors —
+// there is none there), sharing a `data-acc-element-id` with a completely separate SIBLING node
+// (not an ancestor/descendant) that carries the real name. ──────────────────────────────────
+{
+  // Positive case: proxy tile + peer name node, linked ONLY by the shared data-acc-element-id,
+  // sitting as plain siblings — the ancestor walk alone could never find this.
+  const proxyTile = e('div', {
+    'data-tid': 'video-tile', role: 'menuitem',
+    'data-acc-id': 'arrow-navigator-cdf9f8fa-a7a9-45a2-b5a0-4480851f5584',
+    'data-acc-element-id': 'guid-shared-123',
+  }, [
+    e('div', { 'data-tid': 'voice-level-stream-outline', class: 'vdi-frame-occlusion' }),
+  ]);
+  const peerNameNode = e('div', { 'data-acc-element-id': 'guid-shared-123' }, [
+    t('span', 'Casey Park', { 'data-tid': 'display-name' }),
+  ]);
+  setDoc(e('body', {}, [proxyTile, peerNameNode]));
+  const speakers = createTeamsSpeakers({ onSpeaking: () => {} });
+  const speaking = speakers.getSpeaking();
+  speakers.destroy();
+  check('extractName: resolves a name via a data-acc-element-id PEER when the signal tile itself is a nameless a11y proxy', speaking.includes('Casey Park'));
+}
+{
+  // Negative control: the tile carries a data-acc-element-id but NO other node shares it (no
+  // peer exists at all) — must stay empty, never fabricate a name from the id itself.
+  const proxyTile = e('div', { 'data-tid': 'video-tile', 'data-acc-element-id': 'guid-lonely-456' }, [
+    e('div', { 'data-tid': 'voice-level-stream-outline', class: 'vdi-frame-occlusion' }),
+  ]);
+  setDoc(e('body', {}, [e('div', {}, [proxyTile])]));
+  const speakers = createTeamsSpeakers({ onSpeaking: () => {} });
+  const speaking = speakers.getSpeaking();
+  speakers.destroy();
+  check('extractName: stays empty (no fabricated name) when data-acc-element-id has no resolvable peer', speaking.filter(Boolean).length === 0);
 }
 
 if (failed) { console.error(`\n❌ teams-capture: ${failed} checks FAILED.`); process.exit(1); }

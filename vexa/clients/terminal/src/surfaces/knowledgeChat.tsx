@@ -21,6 +21,7 @@ import { useService } from "../platform";
 import { LayoutServiceId, type TabDescriptor } from "../workbench/layout";
 import { registerList, registerTab } from "../contributions";
 import { Icon, Checkbox } from "../ui-kit";
+import { startStreamingDictation, type StreamingDictation } from "../ui-kit/micDictation";
 import { usePreviewPinTab } from "./previewPinTab";
 import { presentError } from "./apiClient";
 import {
@@ -313,7 +314,17 @@ export function ChatPanel() {
   const [threadLoading, setThreadLoading] = useState(false);
   const [asking, setAsking] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
+  // Voice input state
+  const [mic, setMic] = useState<"idle" | "rec" | "stt">("idle");
+  const [micError, setMicError] = useState<string | null>(null);
+  const micRef = useRef<StreamingDictation | null>(null);
+  const micBaseRef = useRef("");
+  const micStartRef = useRef(0);
+  // Auto-refresh state
+  const [autoRefresh, setAutoRefresh] = useState(true);
+  const autoRefreshRef = useRef<NodeJS.Timeout | null>(null);
 
+  useEffect(() => () => { micRef.current?.cancel(); }, []);
   useEffect(() => { scroller.current?.scrollTo({ top: scroller.current.scrollHeight }); }, [messages]);
 
   const refreshConversations = useCallback(async () => {
@@ -325,6 +336,24 @@ export function ChatPanel() {
       setConversationsError(presentError(e).headline);
     }
   }, []);
+
+  // Auto-refresh conversations every 10 seconds
+  useEffect(() => {
+    if (!autoRefresh) return;
+    autoRefreshRef.current = setInterval(() => {
+      void refreshConversations();
+    }, 10000);
+    return () => { if (autoRefreshRef.current) clearInterval(autoRefreshRef.current); };
+  }, [autoRefresh, refreshConversations]);
+
+  // Auto-refresh active conversation messages every 15 seconds
+  useEffect(() => {
+    if (!autoRefresh || !activeConversationId) return;
+    const messageRefreshRef = setInterval(() => {
+      void selectConversation(activeConversationId);
+    }, 15000);
+    return () => { clearInterval(messageRefreshRef); };
+  }, [autoRefresh, activeConversationId]);
 
   useEffect(() => { void refreshConversations().finally(() => setConversationsLoading(false)); }, [refreshConversations]);
 
@@ -440,6 +469,70 @@ export function ChatPanel() {
     }
   };
 
+  const toggleMic = async () => {
+    if (mic === "stt") return;
+    if (mic === "rec") {
+      const d = micRef.current;
+      micRef.current = null;
+      if (!d) { setMic("idle"); return; }
+      if (Date.now() - micStartRef.current < 300) { d.cancel(); setMic("idle"); return; }
+      setMic("stt");
+      try {
+        const final = await d.stop();
+        const newQuestion = micBaseRef.current ? `${micBaseRef.current} ${final}` : final;
+        setQuestion(newQuestion.trim());
+      } catch (e) {
+        setMicError(e instanceof Error ? e.message : "Transcription failed");
+      } finally { setMic("idle"); }
+      return;
+    }
+    try {
+      setMicError(null);
+      micBaseRef.current = question.trim();
+      micStartRef.current = Date.now();
+      let silenceDuration = 0;
+      const silenceThreshold = 2000; // 2 seconds of silence = stop
+
+      micRef.current = await startStreamingDictation({
+        onUpdate: (confirmed, pending) => {
+          const dictated = pending ? (confirmed ? `${confirmed} ${pending}` : pending) : confirmed;
+          const fullText = micBaseRef.current ? (dictated ? `${micBaseRef.current} ${dictated}` : micBaseRef.current) : dictated;
+          setQuestion(fullText);
+          silenceDuration = 0;
+        },
+        onError: (msg) => { setMicError(msg); },
+      });
+      setMic("rec");
+
+      // Auto-stop after 2 seconds of silence
+      const silenceCheck = setInterval(() => {
+        if (!micRef.current) {
+          clearInterval(silenceCheck);
+          return;
+        }
+        silenceDuration += 100;
+        if (silenceDuration >= silenceThreshold) {
+          clearInterval(silenceCheck);
+          const d = micRef.current;
+          micRef.current = null;
+          if (d) {
+            setMic("stt");
+            d.stop()
+              .then((final) => {
+                const newQuestion = micBaseRef.current ? `${micBaseRef.current} ${final}` : final;
+                setQuestion(newQuestion.trim());
+                setMic("idle");
+              })
+              .catch((e) => {
+                setMicError(e instanceof Error ? e.message : "Transcription failed");
+                setMic("idle");
+              });
+          }
+        }
+      }, 100);
+    } catch { setMicError("Microphone unavailable — check browser permissions."); }
+  };
+
   return (
     <div style={{ height: "100%", display: "flex", background: "var(--bg)" }}>
       <ConversationsPanel
@@ -450,8 +543,23 @@ export function ChatPanel() {
         onDelete={(id) => void deleteConv(id)}
       />
       <div style={{ flex: 1, display: "flex", flexDirection: "column", minWidth: 0 }}>
-        <div style={{ padding: "12px 16px", borderBottom: "1px solid var(--line)" }}>
+        <div style={{ padding: "12px 16px", borderBottom: "1px solid var(--line)", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <div style={{ fontSize: 15, color: "var(--t1)", fontWeight: 500 }}>Chat</div>
+          <button
+            onClick={() => setAutoRefresh(!autoRefresh)}
+            title={autoRefresh ? "Auto-refresh enabled (every 10s)" : "Auto-refresh disabled"}
+            style={{
+              background: autoRefresh ? "var(--greenbg)" : "var(--panel2)",
+              color: autoRefresh ? "var(--green)" : "var(--t3)",
+              border: `1px solid ${autoRefresh ? "var(--green)" : "var(--line2)"}`,
+              borderRadius: 6,
+              padding: "4px 10px",
+              fontSize: 11,
+              fontWeight: 600,
+              cursor: "pointer"
+            }}>
+            {autoRefresh ? "🔄 Auto-Refresh ON" : "⏸ Auto-Refresh OFF"}
+          </button>
         </div>
 
         <div ref={scroller} style={{ flex: 1, overflowY: "auto", padding: 16 }}>
@@ -474,15 +582,35 @@ export function ChatPanel() {
           {asking && <div style={{ fontSize: 12, color: "var(--t3)" }}>Thinking…</div>}
         </div>
 
-        <div style={{ padding: 12, borderTop: "1px solid var(--line)", display: "flex", gap: 8 }}>
-          <input value={question} onChange={(e) => setQuestion(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter") void send(); }}
-            placeholder="Ask about a meeting, a document, or generate one…"
-            style={{ flex: 1, fontSize: 13, padding: "8px 10px", borderRadius: 8, background: "var(--panel)", border: "1px solid var(--line)", color: "var(--t1)", outline: "none" }} />
-          <button onClick={() => void send()} disabled={!question.trim() || asking}
-            style={{ padding: "0 14px", borderRadius: 8, border: "none", fontSize: 13, fontWeight: 600, cursor: question.trim() ? "pointer" : "default", background: question.trim() ? "var(--accent)" : "var(--panel2)", color: question.trim() ? "var(--on-accent)" : "var(--t3)" }}>
-            Send
-          </button>
+        <div style={{ padding: 12, borderTop: "1px solid var(--line)" }}>
+          {micError && <div style={{ color: "var(--danger)", fontSize: 12, marginBottom: 8 }}>{micError}</div>}
+          <div style={{ display: "flex", gap: 8, alignItems: "flex-end" }}>
+            <input value={question} onChange={(e) => setQuestion(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter") void send(); }}
+              disabled={asking}
+              placeholder="Ask about a meeting, a document, or generate one…"
+              style={{ flex: 1, fontSize: 13, padding: "8px 10px", borderRadius: 8, background: "var(--panel)", border: "1px solid var(--line)", color: "var(--t1)", outline: "none", opacity: asking ? 0.6 : 1 }} />
+            <button type="button"
+              aria-label={mic === "rec" ? "Stop recording" : "Dictate with voice"}
+              title={mic === "rec" ? "Recording… (stops after 2 seconds of silence or click to stop)" : mic === "stt" ? "Transcribing…" : "Click to record a question"}
+              disabled={asking || mic === "stt"}
+              onClick={() => void toggleMic()}
+              style={{
+                background: mic === "rec" ? "var(--accentbg)" : "transparent",
+                color: mic === "rec" ? "var(--accent)" : "var(--t3)",
+                border: `1px solid ${mic === "rec" ? "var(--accent)" : "var(--line2)"}`,
+                width: 30, height: 30, borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center",
+                cursor: asking || mic === "stt" ? "default" : "pointer", flex: "none", opacity: mic === "stt" ? 0.6 : 1,
+              }}>
+              {mic === "stt"
+                ? <span className="vx-op-spin" style={{ width: 12, height: 12, border: "2px solid var(--line2)", borderTopColor: "var(--t2)", borderRadius: "50%", display: "block" }} />
+                : <Icon name="mic" size={15} />}
+            </button>
+            <button onClick={() => void send()} disabled={!question.trim() || asking}
+              style={{ padding: "0 14px", height: 30, borderRadius: 8, border: "none", fontSize: 13, fontWeight: 600, cursor: question.trim() && !asking ? "pointer" : "default", background: question.trim() && !asking ? "var(--accent)" : "var(--panel2)", color: question.trim() && !asking ? "var(--on-accent)" : "var(--t3)" }}>
+              Send
+            </button>
+          </div>
         </div>
       </div>
     </div>

@@ -1,0 +1,13 @@
+{
+  "name": "enterprise-brain-frontend",
+  "version": "1.0.0",
+  "description": "Enterprise Brain Landing Page",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "PORT=5000 node server.js"
+  },
+  "keywords": ["landing-page", "frontend"],
+  "author": "",
+  "license": "MIT"
+}

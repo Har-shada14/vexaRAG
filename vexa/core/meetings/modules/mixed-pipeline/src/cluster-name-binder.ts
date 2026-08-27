@@ -188,13 +188,19 @@ export class ClusterNameBinder {
     const winnerByOverlap = this.windowMatch(commit);
     if (winnerByOverlap) {
       if (recordVote) this.recordClusterVote(commit.clusterId, winnerByOverlap.name);
-      return { speakerName: winnerByOverlap.name, source: 'window-match', confidence: winnerByOverlap.confidence };
+      const result = { speakerName: winnerByOverlap.name, source: 'window-match' as const, confidence: winnerByOverlap.confidence };
+      console.log(`[DIAG:binding] cluster=${commit.clusterId} resolved=${result.speakerName} source=${result.source} confidence=${result.confidence.toFixed(2)}`);
+      return result;
     }
     const winnerByVote = this.clusterMajority(commit.clusterId);
     if (winnerByVote) {
-      return { speakerName: winnerByVote.name, source: 'cluster-vote', confidence: winnerByVote.confidence };
+      const result = { speakerName: winnerByVote.name, source: 'cluster-vote' as const, confidence: winnerByVote.confidence };
+      console.log(`[DIAG:binding] cluster=${commit.clusterId} resolved=${result.speakerName} source=${result.source} confidence=${result.confidence.toFixed(2)}`);
+      return result;
     }
-    return { speakerName: commit.clusterId, source: 'provisional-cluster-id', confidence: 0 };
+    const result = { speakerName: commit.clusterId, source: 'provisional-cluster-id' as const, confidence: 0 };
+    console.log(`[DIAG:binding] cluster=${commit.clusterId} resolved=${result.speakerName} source=${result.source} confidence=0.00`);
+    return result;
   }
 
   recordClusterVote(clusterId: string, speakerName: string): void {

@@ -1,3 +1,9 @@
+# Shell scripts must always check out with LF endings, even on Windows with core.autocrlf=true.
+# A CRLF shebang ("#!/bin/bash\r") makes the kernel look for an interpreter named "/bin/bash\r",
+# which doesn't exist — every container built from a CRLF entrypoint.sh fails instantly with
+# "exec /app/entrypoint.sh: no such file or directory" before the process ever starts.
+*.sh text eol=lf
+
 # .gitattributes — merge strategy per path.
 #
 # `merge=union` tells git, on a merge conflict in a file, to KEEP BOTH SIDES' added lines instead

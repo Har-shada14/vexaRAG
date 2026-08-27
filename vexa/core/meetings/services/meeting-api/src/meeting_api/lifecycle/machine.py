@@ -216,6 +216,13 @@ class MeetingRecord:
     #: What degraded the meeting without ending it — today the STT backend refusing chunks
     #: (kinds + counts + the backend's own detail), reported by the bot on the terminal event.
     stt_fault: Optional[Dict[str, Any]] = None
+    #: Attendees the BOT ITSELF observed rendered in the meeting UI (today: Teams roster names
+    #: via @vexa/teams-capture's getRoster(), accumulated by roster.ts) — independent of any
+    #: calendar invite, present even for a pasted-link join. No email (a display name is all the
+    #: platform UI gives the bot), so this is a DIFFERENT key from any calendar-sourced attendee
+    #: list a future producer might carry. Reported by the bot on the terminal event, same as
+    #: stt_fault.
+    observed_attendees: Optional[List[Dict[str, Any]]] = None
     # User intent (parent's `meeting.data.stop_requested`) — set by the DELETE/stop path, read
     # first by the exit classifier so a user stop is never mis-attributed as a failure.
     stop_requested: bool = False
@@ -254,6 +261,8 @@ class MeetingRecord:
             d["stop_requested"] = True
         if self.stt_fault is not None:
             d["stt_fault"] = dict(self.stt_fault)
+        if self.observed_attendees is not None:
+            d["observed_attendees"] = list(self.observed_attendees)
         return d
 
 
@@ -457,6 +466,8 @@ class LifecycleSink:
             # lifecycle.v1 (additionalProperties: true), same as infra_fault.
             if event.get("stt_fault"):
                 rec.stt_fault = dict(event["stt_fault"])
+            if event.get("observed_attendees"):
+                rec.observed_attendees = list(event["observed_attendees"])
 
         rec.status = to
         rec.history.append(to)

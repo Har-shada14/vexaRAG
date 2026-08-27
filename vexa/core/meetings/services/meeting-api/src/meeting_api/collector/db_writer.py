@@ -141,7 +141,7 @@ async def _trim_segments_stream(redis_c, retention_s: float, now_ms: int) -> Non
 # score = deadline) and every tick re-drains it until the marker is seen — or the deadline passes
 # (the P22 pairing: graceful marker, hard bounded guarantee for a worker that died markerless).
 PROC_PENDING_KEY = "processed_pending"
-PROC_PENDING_GRACE_SEC = float(os.environ.get("PROC_PENDING_GRACE_SEC", "120"))
+PROC_PENDING_GRACE_SEC = float(os.environ.get("PROC_PENDING_GRACE_SEC", "300"))
 
 # The one processed view the collector maintains today: the copilot's 1:1 cleaned transcript.
 # Addressable by id inside data.processed.views[] so future processings (per-workspace views,

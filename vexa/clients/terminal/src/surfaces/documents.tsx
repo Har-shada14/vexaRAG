@@ -201,6 +201,7 @@ function SourceBadge({ source }: { source: KBDocument["source"] }) {
 function DocumentRow({ doc, onDeleteClick }: { doc: KBDocument; onDeleteClick: (doc: KBDocument) => void }) {
   const isAudio = ALLOWED_AUDIO_EXT.has(doc.file_type);
   const isVideo = ALLOWED_VIDEO_EXT.has(doc.file_type);
+  const [deleteHover, setDeleteHover] = useState(false);
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "9px 11px", borderRadius: 8, fontSize: 13, border: "1px solid var(--line)", background: "var(--panel)" }}>
       <span title={isAudio ? "Audio" : isVideo ? "Video" : undefined} style={{ display: "flex", flex: "none" }}>
@@ -220,9 +221,13 @@ function DocumentRow({ doc, onDeleteClick }: { doc: KBDocument; onDeleteClick: (
       )}
       <SourceBadge source={doc.source} />
       <StatusPill status={doc.status} />
-      <button onClick={(e) => { e.stopPropagation(); onDeleteClick(doc); }} title="Delete this source"
-        style={{ background: "none", border: "none", color: "var(--t3)", cursor: "pointer", padding: 3, display: "flex", flex: "none" }}>
-        <Icon name="x" size={12} />
+      <button
+        onClick={(e) => { e.stopPropagation(); onDeleteClick(doc); }}
+        onMouseEnter={() => setDeleteHover(true)}
+        onMouseLeave={() => setDeleteHover(false)}
+        title="Delete this source"
+        style={{ background: "none", border: "none", color: deleteHover ? "var(--danger)" : "var(--t3)", cursor: "pointer", padding: 3, display: "flex", flex: "none" }}>
+        <Icon name="trash" size={13} />
       </button>
     </div>
   );
@@ -278,24 +283,66 @@ function DuplicatePrompt({ pending, onReplace, onKeep, busy }: { pending: Pendin
 // about this depends on how the Source was created). Reuses ui-kit's shared Modal, so "Cancel",
 // clicking outside, and Escape all close it with zero further action — Modal already handles all
 // three; only "Delete" itself calls onConfirm.
+// Redesign v3 — a calmer, more deliberately "branded" take after feedback that the bouncy
+// overshoot + infinite pulse ring read as busy rather than professional. This version leans on
+// the iSource accent color as actual CHROME (a top accent bar bleeding to the card edges, an
+// accent-filled icon chip) instead of a decorative ring, and uses one unified, non-bouncy
+// entrance (fade + gentle scale, no rotation, no looping animation) — a single confident motion
+// rather than five separately-timed pieces. Still plain CSS (@keyframes need a real stylesheet
+// rule), still scoped under one unique class prefix (kbdc-) local to this component only — no
+// shared files touched, stays inside the Sources-only file boundary.
+const DELETE_DIALOG_ANIM_CSS = `
+@keyframes kbdc-bar-in { 0% { transform: scaleX(0); } 100% { transform: scaleX(1); } }
+@keyframes kbdc-rise-in { 0% { opacity: 0; transform: translateY(10px) scale(.97); } 100% { opacity: 1; transform: translateY(0) scale(1); } }
+.kbdc-bar { animation: kbdc-bar-in .45s cubic-bezier(.16,1,.3,1) .05s both; transform-origin: left center; }
+.kbdc-body { animation: kbdc-rise-in .38s cubic-bezier(.16,1,.3,1) .1s both; }
+.kbdc-btn { transition: transform .12s ease, box-shadow .12s ease, border-color .15s ease, background .15s ease, filter .15s ease; }
+.kbdc-btn:hover:not(:disabled) { transform: translateY(-1px); }
+.kbdc-btn:active:not(:disabled) { transform: translateY(0); filter: brightness(.95); }
+.kbdc-cancel:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.kbdc-delete:hover:not(:disabled) { box-shadow: 0 4px 12px rgba(0,0,0,.3); }
+@media (prefers-reduced-motion: reduce) {
+  .kbdc-bar, .kbdc-body { animation: none; }
+  .kbdc-btn, .kbdc-btn:hover, .kbdc-btn:active { transform: none; }
+}
+`;
+
 function DeleteConfirmDialog({ filename, onConfirm, onCancel, busy }: { filename: string; onConfirm: () => void; onCancel: () => void; busy: boolean }) {
   return (
-    <Modal title="Delete source" onClose={onCancel} width={380}>
-      <div style={{ fontSize: 12.5, color: "var(--t1)", marginBottom: 16, lineHeight: 1.5 }}>
-        {"Are you sure you want to delete "}
-        <b>{`"${filename}"`}</b>
-        {"? This cannot be undone."}
+    <Modal title="Delete source" onClose={onCancel} width={280}>
+      <style>{DELETE_DIALOG_ANIM_CSS}</style>
+      {/* Accent bar bleeds to the card's own edges (negative margin cancels Modal's 18px padding)
+          — the iSource accent color as a real piece of chrome, not just a text/border accent,
+          and the one visual flourish this design leans on: it wipes in left-to-right on open. */}
+      <div className="kbdc-bar" style={{ margin: "-18px -18px 14px", height: 4, background: "var(--accent)", borderRadius: "12px 12px 0 0" }} />
+      <div className="kbdc-body" style={{ display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", padding: "0 0 14px" }}>
+        {/* Rounded-square icon chip filled solid in the accent color (not a red ring) — the
+            destructive-warning role is still carried by the trash glyph + the red Delete button
+            below; this chip's job is purely brand presence, sized to a compact card. */}
+        <div style={{
+          width: 38, height: 38, borderRadius: 10, display: "flex", alignItems: "center", justifyContent: "center",
+          background: "var(--accent)", marginBottom: 10, boxShadow: "0 3px 10px rgba(0,0,0,.2)",
+        }}>
+          <Icon name="trash" size={16} style={{ color: "var(--on-accent)" }} />
+        </div>
+        <div style={{ fontSize: 12.5, fontWeight: 600, color: "var(--t1)", marginBottom: 3 }}>
+          Are you sure you want to delete
+        </div>
+        <div style={{ fontSize: 12.5, fontWeight: 700, color: "var(--accent)", wordBreak: "break-word", maxWidth: 220, lineHeight: 1.35 }}>
+          {`"${filename}"`}
+        </div>
       </div>
-      <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
-        <button onClick={onCancel} disabled={busy} style={{
-          fontSize: 12, padding: "6px 12px", borderRadius: 6, border: "1px solid var(--line2)",
+      <div style={{ display: "flex", gap: 8, justifyContent: "center" }}>
+        <button onClick={onCancel} disabled={busy} className="kbdc-btn kbdc-cancel" style={{
+          fontSize: 12, fontWeight: 600, padding: "6px 16px", borderRadius: 7, border: "1px solid var(--line2)",
           background: "var(--panel)", color: "var(--t1)", cursor: busy ? "default" : "pointer", opacity: busy ? 0.6 : 1,
         }}>
           Cancel
         </button>
-        <button onClick={onConfirm} disabled={busy} style={{
-          fontSize: 12, fontWeight: 600, padding: "6px 12px", borderRadius: 6, border: "1px solid var(--danger)",
-          background: "transparent", color: "var(--danger)", cursor: busy ? "default" : "pointer", opacity: busy ? 0.6 : 1,
+        <button onClick={onConfirm} disabled={busy} className="kbdc-btn kbdc-delete" style={{
+          fontSize: 12, fontWeight: 700, padding: "6px 16px", borderRadius: 7, border: "1px solid var(--danger)",
+          background: "var(--danger)", color: "#fff", cursor: busy ? "default" : "pointer", opacity: busy ? 0.6 : 1,
+          boxShadow: "0 2px 8px rgba(0,0,0,.25)",
         }}>
           {busy ? "Deleting…" : "Delete"}
         </button>

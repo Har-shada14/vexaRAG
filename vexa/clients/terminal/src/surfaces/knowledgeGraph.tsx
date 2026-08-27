@@ -284,10 +284,10 @@ function GraphHomeView({ home, onNavigate }: { home: GraphHome; onNavigate: (c: 
       <Section label={`🗂 People (${home.people.length} total)`}>
         <ChipRow empty={home.people.length === 0}>
           {home.people.length === 0
-            ? "No people yet — attendee data only exists for meetings joined via a calendar-synced invite; none of the meetings ingested so far have that."
+            ? "No people yet — attendee data comes from the calendar invite at sync time; none of the meetings ingested so far have carried one (a calendar-synced meeting whose feed omits attendees looks the same as an uninvited join)."
             : <>
                 {home.people.slice(0, PREVIEW_COUNT).map((p) => (
-                  <NodeChip key={p.person_id} kind="person" label={p.name || p.email} onClick={() => onNavigate({ kind: "person", id: p.person_id })} />
+                  <NodeChip key={p.person_id} kind="person" label={p.name || p.email || p.person_id} onClick={() => onNavigate({ kind: "person", id: p.person_id })} />
                 ))}
                 <SeeAllChip count={home.people.length} onClick={() => onNavigate({ kind: "list", listType: "people" })} />
               </>}
@@ -372,7 +372,7 @@ function ListView({ listType, home, onNavigate }: { listType: ListType; home: Gr
   const q = query.trim().toLowerCase();
 
   const filteredPeople = useMemo(() => home.people.filter((p) =>
-    !q || (p.name || "").toLowerCase().includes(q) || p.email.toLowerCase().includes(q)), [home.people, q]);
+    !q || (p.name || "").toLowerCase().includes(q) || (p.email || "").toLowerCase().includes(q)), [home.people, q]);
   const filteredMeetings = useMemo(() => home.meetings.filter((m) => {
     if (!q) return true;
     const projectName = m.project_id ? projectNameById.get(m.project_id) || "" : "";
@@ -495,7 +495,7 @@ function PersonView({ personId, onNavigate }: { personId: string; onNavigate: (c
 
   return (
     <div>
-      <EntityHeader icon="👤" title={data.person.name || data.person.email} badge={<StructuredBadge />}
+      <EntityHeader icon="👤" title={data.person.name || data.person.email || data.person.person_id} badge={<StructuredBadge />}
         sub="Every connection this person has, across the whole graph." />
 
       <Section label="Attended">
@@ -563,10 +563,10 @@ function MeetingView({ meetingId, home, onNavigate }: { meetingId: string; home:
       <Section label={`Attendees (${data.attendees.length})`}>
         <ChipRow empty={data.attendees.length === 0}>
           {data.attendees.length === 0
-            ? "No attendee data for this meeting — it wasn't joined via a calendar-synced invite."
+            ? "No attendee data for this meeting — either it wasn't joined via a calendar invite, or the calendar feed didn't include an attendee list for this event."
             : <>
                 {data.attendees.slice(0, MEETING_ATTENDEE_CAP).map((p) => (
-                  <NodeChip key={p.person_id} kind="person" label={p.name || p.email} onClick={() => onNavigate({ kind: "person", id: p.person_id })} />
+                  <NodeChip key={p.person_id} kind="person" label={p.name || p.email || p.person_id} onClick={() => onNavigate({ kind: "person", id: p.person_id })} />
                 ))}
                 {data.attendees.length > MEETING_ATTENDEE_CAP && (
                   <span style={{ fontSize: 11.5, color: "var(--t3)", fontStyle: "italic" }}>+{data.attendees.length - MEETING_ATTENDEE_CAP} more attendees</span>

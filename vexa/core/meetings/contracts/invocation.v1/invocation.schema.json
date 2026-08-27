@@ -54,7 +54,8 @@
         "s3Endpoint": { "type": "string" },
         "s3Bucket": { "type": "string" },
         "s3AccessKey": { "type": "string", "description": "SECRET; placeholder in goldens" },
-        "s3SecretKey": { "type": "string", "description": "SECRET; placeholder in goldens" }
+        "s3SecretKey": { "type": "string", "description": "SECRET; placeholder in goldens" },
+        "teamsGraphToken": { "type": "string", "description": "SECRET — Microsoft Graph API token for Teams speaker diarization (post-meeting callTranscript); optional" }
       }
     }
   }

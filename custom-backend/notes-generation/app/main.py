@@ -44,6 +44,73 @@ def health() -> dict:
     return {"status": "ok", "service": "notes-generation"}
 
 
+@app.post("/api/admin/regenerate-all-notes")
+async def regenerate_all_notes(db: Session = Depends(get_db)) -> dict:
+    """Admin endpoint: regenerate notes for all meetings with transcription but no notes.
+    Uses hardcoded meeting IDs that have transcription but no notes yet."""
+
+    # Native Teams meeting IDs with transcription but no notes yet (ALL August meetings)
+    meetings_to_process = [
+        # Aug 25
+        {"id": "479846759460915", "platform": "teams", "user_id": 1},  # 151
+        {"id": "491296049597353", "platform": "teams", "user_id": 1},  # 147
+        {"id": "477993188182571", "platform": "teams", "user_id": 1},  # 145
+        {"id": "483042014831121", "platform": "teams", "user_id": 1},  # 142
+        {"id": "473490106267460", "platform": "teams", "user_id": 1},  # 140
+        {"id": "42502757809019", "platform": "teams", "user_id": 1},   # 138
+        # Aug 24
+        {"id": "424194033704499", "platform": "teams", "user_id": 1},  # 134
+        {"id": "449678562337931", "platform": "teams", "user_id": 1},  # 132
+        {"id": "478888141908354", "platform": "teams", "user_id": 1},  # 125
+        {"id": "491545095318029", "platform": "teams", "user_id": 1},  # 124
+        {"id": "440264070833246", "platform": "teams", "user_id": 1},  # 123
+        {"id": "419835417137768", "platform": "teams", "user_id": 1},  # 121
+        # Aug 20
+        {"id": "44537638388951", "platform": "teams", "user_id": 1},   # 116
+        {"id": "467126862018250", "platform": "teams", "user_id": 1},  # 110
+        {"id": "444337457781521", "platform": "teams", "user_id": 1},  # 108
+        {"id": "471229362830701", "platform": "teams", "user_id": 1},  # 106
+        {"id": "474488427392614", "platform": "teams", "user_id": 1},  # 105
+        # Aug 19
+        {"id": "414040348844009", "platform": "teams", "user_id": 1},  # 104
+        {"id": "461771067969232", "platform": "teams", "user_id": 1},  # 102
+        {"id": "484649017645363", "platform": "teams", "user_id": 1},  # 101
+        {"id": "438676747085522", "platform": "teams", "user_id": 1},  # 100
+        {"id": "465624051160508", "platform": "teams", "user_id": 1},  # 98
+        {"id": "463812681012124", "platform": "teams", "user_id": 1},  # 96
+        {"id": "471745743804548", "platform": "teams", "user_id": 1},  # 94
+        # Aug 18-17
+        {"id": "427954503254904", "platform": "teams", "user_id": 1},  # 55
+        {"id": "440040926235178", "platform": "teams", "user_id": 1},  # 53
+    ]
+
+    generated = []
+    failed = []
+
+    for meeting in meetings_to_process:
+        try:
+            meeting_id = str(meeting["id"])
+            platform = meeting.get("platform", "teams")
+            user_id = meeting.get("user_id", 1)
+
+            row = await _generate_and_store(
+                db, platform=platform, native_meeting_id=meeting_id, user_id=user_id
+            )
+            generated.append(meeting_id)
+            logger.info(f"✅ Generated notes for meeting {meeting_id}")
+        except Exception as e:
+            failed.append({"meeting_id": meeting_id, "error": str(e)})
+            logger.warning(f"❌ Failed to generate notes for meeting {meeting_id}: {e}")
+
+    return {
+        "total_meetings": len(meetings_to_process),
+        "generated": len(generated),
+        "failed": len(failed),
+        "generated_ids": generated,
+        "failed_details": failed
+    }
+
+
 def _row_to_notes_out(row: MeetingNote) -> NotesOut:
     return NotesOut(
         meeting_id=row.meeting_id, platform=row.platform, summary=row.summary,

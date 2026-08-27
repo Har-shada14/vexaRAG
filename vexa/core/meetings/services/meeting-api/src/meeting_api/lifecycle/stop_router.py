@@ -132,10 +132,26 @@ def build_stop_router(repo: MeetingRepo, publisher: CommandPublisher, runtime=No
         # and never process-wide. The `stopping` mark above is already persisted to Postgres, so the
         # stop-reconcile sweep still converges the meeting when Redis returns; a 503 tells the caller to
         # retry the leave once the cache is back.
+        # CRITICAL: include meeting_id in payload so bot CONFIRMS it received the right message
+        # (prevents message-loss on channel mismatch or subscription race).
+        result = None
         try:
-            await publisher.publish(
+            result = await publisher.publish(
                 leave_command_channel(meeting_id), json.dumps(leave_command_payload(meeting_id))
             )
+            # If result is 0, no subscribers — bot likely crashed or never started
+            if result == 0:
+                from ..obs import log_event
+                try:
+                    log_event(
+                        "stop_command_no_subscribers",
+                        audience="system",
+                        level="warning",
+                        span="bots.stop",
+                        fields={"meeting_id": meeting_id, "status": status},
+                    )
+                except Exception:
+                    pass
         except HTTPException:
             raise
         except Exception as e:  # noqa: BLE001 — Redis unreachable → narrow, retryable failure
@@ -146,8 +162,15 @@ def build_stop_router(repo: MeetingRepo, publisher: CommandPublisher, runtime=No
             ) from e
         # GUARANTEE no orphan: a stop must not rely solely on a fire-and-forget command the bot may never
         # receive. A BOOTING bot (status in _BOOTING_STATUSES) has likely not subscribed yet → directly
-        # tear its workload down (it has nothing to finalize). Best-effort: logged, never fails the stop.
-        if runtime is not None and bot_container_id and status in _BOOTING_STATUSES:
+        # tear its workload down (it has nothing to finalize). ALSO if pub/sub has 0 subscribers (bot
+        # crashed or never started), force-kill immediately rather than hoping for a late subscribe.
+        # Best-effort: logged, never fails the stop.
+        should_force_kill = (
+            runtime is not None
+            and bot_container_id
+            and (status in _BOOTING_STATUSES or (result is not None and result == 0))
+        )
+        if should_force_kill:
             try:
                 await runtime.delete_workload(bot_container_id)
             except Exception as e:  # noqa: BLE001 — teardown is best-effort; the reconcile loop backstops

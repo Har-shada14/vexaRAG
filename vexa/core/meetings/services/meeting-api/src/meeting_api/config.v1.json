@@ -453,7 +453,35 @@
    "key": "CALENDAR_SYNC_INTERVAL_S",
    "class": "defaulted",
    "default": "300",
-   "description": "calendar-sync sweep cadence (s) — how often connected ICS feeds are re-fetched and upserted into planned meetings",
+   "description": "calendar-sync sweep cadence (s) — how often connected ICS feeds (and, if connected, the Google Calendar API) are re-fetched and upserted into planned meetings",
+   "targets": []
+  },
+  {
+   "key": "GOOGLE_CALENDAR_CLIENT_ID",
+   "class": "defaulted",
+   "default": "unset — the Google Calendar OAuth path (calendar_sync/google_calendar.py) is off; ICS sync is unaffected",
+   "description": "Google Cloud OAuth app Client ID for the deployment-wide 'connect your calendar via Google' consent flow (GET /oauth/google-calendar/start) — an ADDITIONAL attendee-carrying source alongside ICS, never a replacement",
+   "targets": []
+  },
+  {
+   "key": "GOOGLE_CALENDAR_CLIENT_SECRET",
+   "class": "defaulted",
+   "default": "unset — same as GOOGLE_CALENDAR_CLIENT_ID",
+   "description": "Google Cloud OAuth app Client Secret — paired with GOOGLE_CALENDAR_CLIENT_ID; never logged, never returned in any API response",
+   "targets": []
+  },
+  {
+   "key": "GOOGLE_CALENDAR_REDIRECT_URI",
+   "class": "defaulted",
+   "default": "http://localhost:18080/oauth/google-calendar/callback",
+   "description": "must exactly match the redirect URI registered on the Google Cloud OAuth app credential",
+   "targets": []
+  },
+  {
+   "key": "CALENDAR_GOOGLE_SYNC_USER_ID",
+   "class": "defaulted",
+   "default": "1",
+   "description": "the user_id Google-Calendar-sourced planned meetings are attributed to — the OAuth consent is deployment-wide (one connected Google account), not per Vexa user, so this picks which user's Meetings surface they land on (matches the KG_SYNC_USER_ID pattern custom-backend services already use for their own background sync)",
    "targets": []
   },
   {

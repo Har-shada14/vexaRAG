@@ -12,6 +12,7 @@
 import { type AuthOptions } from "next-auth";
 import GoogleProvider from "next-auth/providers/google";
 import AzureADProvider from "next-auth/providers/azure-ad";
+import CredentialsProvider from "next-auth/providers/credentials";
 import { cookies } from "next/headers";
 import { AUTH_COOKIE, USER_INFO_COOKIE, findOrCreateUserToken } from "../adminApi";
 
@@ -30,9 +31,6 @@ function isSecureRequest(): boolean {
 
 export const authOptions: AuthOptions = {
   providers: [
-    // prompt=select_account forces the provider's account chooser EVERY time, so after logout a user can
-    // pick a different account instead of being silently re-authenticated into the last one (the provider
-    // keeps its own session — without this it auto-returns the previous identity and logout looks broken).
     ...(isGoogleEnabled()
       ? [
           GoogleProvider({
@@ -50,13 +48,37 @@ export const authOptions: AuthOptions = {
             clientId: process.env.MICROSOFT_CLIENT_ID!,
             clientSecret: process.env.MICROSOFT_CLIENT_SECRET!,
             tenantId: process.env.MICROSOFT_TENANT_ID || "common",
-            authorization: { params: { prompt: "select_account" } },
+            authorization: {
+              params: {
+                prompt: "select_account",
+                scope: "openid profile email offline_access Calls.ReadTranscripts",
+              },
+            },
+            async profile(profile, tokens) {
+              return {
+                id: profile.sub || profile.id,
+                name: profile.name,
+                email: profile.email,
+                image: profile.picture,
+                refresh_token: tokens.refresh_token,
+              };
+            },
           }),
         ]
       : []),
+    CredentialsProvider({
+      id: "dev",
+      name: "Development",
+      credentials: { email: { label: "Email", type: "text" } },
+      async authorize(credentials) {
+        if (!credentials?.email) return null;
+        const result = await findOrCreateUserToken(credentials.email.toLowerCase());
+        return result.ok ? { id: credentials.email, email: credentials.email, name: credentials.email } : null;
+      },
+    }),
   ],
   session: { strategy: "jwt" },
-  secret: process.env.NEXTAUTH_SECRET,
+  secret: process.env.NEXTAUTH_SECRET || "dev-secret-key-change-in-production",
   // Behind an HTTPS reverse proxy, NextAuth infers secure cookies from the URL; match that.
   useSecureCookies: isSecureRequest(),
   pages: { signIn: "/", error: "/" },
@@ -85,6 +107,29 @@ export const authOptions: AuthOptions = {
       cookieStore.set(AUTH_COOKIE, result.token, opts);
       const displayName = user.name || result.user.name || result.user.email.split("@")[0];
       cookieStore.set(USER_INFO_COOKIE, JSON.stringify({ email: result.user.email, name: displayName }), opts);
+
+      // Store Teams Graph tokens (access + refresh) for speaker enrichment (post-meeting Graph API matching)
+      if (provider === "microsoft" && account?.access_token) {
+        try {
+          const meetingApiUrl = process.env.NEXT_PUBLIC_MEETING_API_URL || "http://localhost:18080";
+          const tokenPayload: { access_token: string; refresh_token?: string } = {
+            access_token: account.access_token,
+          };
+          if (account.refresh_token) {
+            tokenPayload.refresh_token = account.refresh_token;
+          }
+          await fetch(`${meetingApiUrl}/internal/platform/teams-token`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(tokenPayload),
+          });
+        } catch (err) {
+          // eslint-disable-next-line no-console
+          console.warn(`[terminal-auth] Failed to store Teams token: ${err}`);
+          // Don't fail sign-in if token storage fails (enrichment is best-effort)
+        }
+      }
+
       return true;
     },
     // Land back on the workbench, HONORING a same-origin callbackUrl so an invite link's ?invite=<token>

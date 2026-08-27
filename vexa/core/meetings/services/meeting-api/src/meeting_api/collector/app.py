@@ -31,10 +31,13 @@ gateway's contextvars (the cross-hop trace ``test_tracing.py`` asserts).
 """
 from __future__ import annotations
 
+import logging
 from typing import Any, Callable, Optional
 
 from fastapi import APIRouter, FastAPI, Header, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse
+
+logger = logging.getLogger(__name__)
 
 from .meeting_link import parse_meeting_url
 from .obs import TraceMiddleware as _DefaultTraceMiddleware
@@ -135,10 +138,13 @@ def build_router(
                 span="transcripts.get_by_id", user_id=user_id, meeting_id=str(meeting_id),
             )
             raise HTTPException(status_code=404, detail=f"Meeting {meeting_id} not found")
+        segments = doc.get("segments", [])
+        speakers_in_doc = list(set(s.get("speaker") for s in segments if s.get("speaker")))
+        logger.info(f"[DIAG:ui_payload] meeting_id={meeting_id} total_segments={len(segments)} speakers={speakers_in_doc[:10]}")
         log_event(
             "transcript_served", audience="user", span="transcripts.get_by_id",
             user_id=user_id, meeting_id=str(meeting_id),
-            fields={"segments": len(doc.get("segments", []))},
+            fields={"segments": len(segments)},
         )
         return JSONResponse(content=doc)
 
@@ -166,13 +172,16 @@ def build_router(
                 detail=f"Meeting not found for platform {platform} and ID {native_meeting_id}",
             )
         # USER-facing: this user read their transcript.
+        segments = doc.get("segments", [])
+        speakers_in_doc = list(set(s.get("speaker") for s in segments if s.get("speaker")))
+        logger.info(f"[DIAG:ui_payload] platform={platform} native_meeting_id={native_meeting_id} total_segments={len(segments)} speakers={speakers_in_doc[:10]}")
         log_event(
             "transcript_served",
             audience="user",
             span="transcripts.get",
             user_id=user_id,
             meeting_id=f"{platform}/{native_meeting_id}",
-            fields={"segments": len(doc.get("segments", []))},
+            fields={"segments": len(segments)},
         )
         return JSONResponse(content=doc)
 

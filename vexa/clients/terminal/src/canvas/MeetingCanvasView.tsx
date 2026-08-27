@@ -3,6 +3,7 @@ import { useState } from "react";
 import { CanvasActionsProvider, useActions, OPEN_ENTITY_EVENT } from "./actions";
 import { MeetingHealthBanner } from "./MeetingHealthBanner";
 import { LiveTranscriptEngine, type EngineActions, type EngineEntity, type EngineSignal } from "./LiveTranscriptEngine";
+import { SpeakerGroupedTranscript } from "../components/SpeakerGroupedTranscript";
 import { useMeetingNotes } from "./notes";
 import { deriveProcessingView } from "./processingView";
 import { MeetingScopeProvider, MeetingSourceProvider, useEntities, useMeeting, useSignals } from "./useMeeting";
@@ -13,7 +14,13 @@ export const MEETING_CANVAS_CONTENT_INSET = 18;
  *  the SOURCE — raw segments vs the cleaned processed mirror — not a different renderer. */
 function RawTranscript() {
   const { transcript } = useMeeting();
-  return <LiveTranscriptEngine segments={transcript.segments} />;
+  const segments = transcript.segments.map((seg) => ({
+    id: seg.id ?? `${seg.tsMs}-${seg.speaker}`,
+    speaker: seg.speaker || "Unknown Speaker",
+    text: seg.text,
+    start_time: seg.tsMs ? seg.tsMs / 1000 : undefined,
+  }));
+  return <SpeakerGroupedTranscript segments={segments} />;
 }
 
 // Map a copilot signal's loose context/kind onto the badge taxonomy (decision / action-item /

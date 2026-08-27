@@ -61,6 +61,10 @@ const sectionTitle: CSSProperties = {
 export function NotesTab({ params }: TabProps) {
   const meetingId = params.meetingId as string;
   const [state, setState] = useState<NotesState>({ status: "loading" });
+  const [serviceHealth, setServiceHealth] = useState<"unknown" | "healthy" | "unhealthy">("unknown");
+  const [regenerating, setRegenerating] = useState(false);
+  const [emailStatus, setEmailStatus] = useState<EmailStatus | null>(null);
+  const [sendingEmail, setSendingEmail] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -83,12 +87,128 @@ export function NotesTab({ params }: TabProps) {
     return () => { alive = false; };
   }, [meetingId]);
 
+  useEffect(() => {
+    const checkHealth = async () => {
+      try {
+        const r = await fetch("/api/health/notes-generation", { cache: "no-store" });
+        if (r.ok) {
+          const data = await r.json().catch(() => null);
+          setServiceHealth(data?.status === "ok" ? "healthy" : "unhealthy");
+        } else {
+          setServiceHealth("unhealthy");
+        }
+      } catch {
+        setServiceHealth("unhealthy");
+      }
+    };
+    void checkHealth();
+    const interval = setInterval(checkHealth, 30000);
+    return () => clearInterval(interval);
+  }, []);
+
+  useEffect(() => {
+    const loadEmailStatus = async () => {
+      try {
+        const r = await fetch(`/api/email-status/${encodeURIComponent(meetingId)}`, { cache: "no-store" });
+        const body: unknown = r.ok ? await r.json().catch(() => null) : null;
+        if (body && typeof body === "object" && typeof (body as EmailStatus).overall_status === "string") {
+          setEmailStatus(body as EmailStatus);
+        }
+      } catch {
+        /* silent */
+      }
+    };
+    void loadEmailStatus();
+  }, [meetingId]);
+
+  const regenerateNotes = async () => {
+    setRegenerating(true);
+    try {
+      const r = await fetch(`/api/notes/${encodeURIComponent(meetingId)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ regenerate: true }),
+      });
+      if (r.ok) {
+        const notes = await r.json();
+        setState({ status: "present", notes });
+      } else {
+        const err = await r.json().catch(() => ({}) as { error?: string });
+        setState({ status: "error", message: err.error || "Failed to regenerate notes" });
+      }
+    } catch {
+      setState({ status: "error", message: "Could not regenerate notes" });
+    } finally {
+      setRegenerating(false);
+    }
+  };
+
+  const sendEmail = async () => {
+    if (!emailStatus) return;
+    setSendingEmail(true);
+    try {
+      const sendResp = await fetch(`/api/send-email/${encodeURIComponent(meetingId)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ platform: "teams", user_id: 1 }),
+      });
+      console.log("Email send response:", sendResp.status, sendResp.statusText);
+
+      await new Promise(r => setTimeout(r, 1000));
+
+      const r = await fetch(`/api/email-status/${encodeURIComponent(meetingId)}`, { cache: "no-store" });
+      const data = await r.json().catch(() => null);
+      console.log("Email status after send:", data);
+      if (data && typeof data === "object" && typeof (data as EmailStatus).overall_status === "string") {
+        setEmailStatus(data as EmailStatus);
+      }
+    } catch (error) {
+      console.error("Send email error:", error);
+    } finally {
+      setSendingEmail(false);
+    }
+  };
+
   return (
     <div style={{ width: "100%", height: "100%", overflow: "auto", padding: "24px 28px", boxSizing: "border-box" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 20 }}>
-        <span style={{ fontSize: 10.5, color: "var(--t3)", textTransform: "uppercase", letterSpacing: ".07em", fontWeight: 600 }}>Generated notes</span>
-        <span style={{ flex: 1, height: 1, background: "var(--line)" }} />
+      <div style={{ marginBottom: 16, display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+        {/* LEFT: Notes Status */}
+        <div style={{ padding: "10px 12px", borderRadius: 8, background: state.status === "present" ? "rgba(34,197,94,0.08)" : "rgba(239,68,68,0.08)", border: state.status === "present" ? "1px solid rgba(34,197,94,0.2)" : "1px solid rgba(239,68,68,0.2)" }}>
+          {state.status === "present" && (
+            <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 500, color: "#22c55e" }}>
+              <span style={{ width: 6, height: 6, borderRadius: "50%", background: "#22c55e" }} />
+              Notes generated
+            </div>
+          )}
+          {state.status === "absent" && (
+            <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12 }}>
+              <span style={{ color: "var(--t3)", fontWeight: 500 }}>No notes yet</span>
+              <button onClick={regenerateNotes} disabled={regenerating} style={{ padding: "3px 8px", borderRadius: 4, border: "1px solid var(--accent)", background: "var(--accent)", color: "white", fontSize: 11, cursor: regenerating ? "default" : "pointer", opacity: regenerating ? 0.5 : 1 }}>
+                {regenerating ? "Generating…" : "Generate"}
+              </button>
+            </div>
+          )}
+          {state.status === "error" && (
+            <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12 }}>
+              <span style={{ color: "var(--danger)", fontWeight: 500 }}>Failed to generate</span>
+              <button onClick={regenerateNotes} disabled={regenerating} style={{ padding: "3px 8px", borderRadius: 4, border: "1px solid var(--danger)", background: "transparent", color: "var(--danger)", fontSize: 11, cursor: regenerating ? "default" : "pointer", opacity: regenerating ? 0.5 : 1 }}>
+                {regenerating ? "Retrying…" : "Retry"}
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* RIGHT: Email Status */}
+        <div style={{ padding: "10px 12px", borderRadius: 8, background: "rgba(107,114,128,0.08)", border: "1px solid rgba(107,114,128,0.2)" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12 }}>
+            <span style={{ color: "var(--t3)", fontWeight: 500 }}>Send email to attendees</span>
+            <button onClick={sendEmail} disabled={sendingEmail} style={{ padding: "3px 8px", borderRadius: 4, border: "1px solid var(--accent)", background: "var(--accent)", color: "white", fontSize: 11, cursor: sendingEmail ? "default" : "pointer", opacity: sendingEmail ? 0.6 : 1 }}>
+              {sendingEmail ? "Sending…" : "Send"}
+            </button>
+          </div>
+        </div>
       </div>
+
 
       {state.status === "loading" && <div style={{ color: "var(--t3)", fontSize: 13 }}>Loading…</div>}
 
@@ -101,7 +221,10 @@ export function NotesTab({ params }: TabProps) {
       )}
 
       {state.status === "error" && (
-        <div style={{ color: "var(--danger)", fontSize: 13 }}>{state.message}</div>
+        <div style={{ color: "var(--danger)", fontSize: 13, lineHeight: 1.6 }}>
+          <div>Notes cannot be generated. The transcript is inaccessible.</div>
+          <div style={{ marginTop: 8, fontSize: 12, color: "var(--t3)" }}>Contact support for help.</div>
+        </div>
       )}
 
       {state.status === "present" && (
@@ -148,8 +271,6 @@ export function NotesTab({ params }: TabProps) {
           <div style={{ marginTop: 18, fontSize: 10.5, color: "var(--t3)" }}>
             Generated {new Date(state.notes.generated_at).toLocaleString()} · model {state.notes.model_used}
           </div>
-
-          <EmailStatusWidget meetingId={meetingId} />
         </>
       )}
     </div>
@@ -168,19 +289,15 @@ function EmailStatusWidget({ meetingId }: { meetingId: string }) {
     try {
       const r = await fetch(`/api/email-status/${encodeURIComponent(meetingId)}`, { cache: "no-store" });
       const body: unknown = r.ok ? await r.json().catch(() => null) : null;
-      // Defensive shape check, not just an ok/status check — a shared test fetch mock (or any
-      // caller returning 200 with an unrelated body) must never reach the recipients.filter below.
       if (body && typeof body === "object" && typeof (body as EmailStatus).overall_status === "string") {
         setStatus(body as EmailStatus);
       }
     } catch {
-      /* silent — this widget is supplementary to the notes content above it */
+      /* silent — widget loads independently */
     }
   };
 
   useEffect(() => { void load(); }, [meetingId]);
-
-  if (!status || status.overall_status === "not_sent" || status.overall_status === "skipped_consent_denied") return null;
 
   const retry = async (email?: string) => {
     setRetrying(email || "*");
@@ -196,28 +313,63 @@ function EmailStatusWidget({ meetingId }: { meetingId: string }) {
     }
   };
 
+  if (!status) return null;
+  if (status.overall_status === "skipped_consent_denied") return null;
+
   const ok = status.overall_status === "sent";
+  const notSent = status.overall_status === "not_sent";
   const failedRecipients = (status.recipients || []).filter((r) => r.status !== "sent");
 
   return (
-    <div style={{ marginTop: 18, padding: "10px 12px", borderRadius: 8, background: "var(--panel)", border: `1px solid ${ok ? "var(--line)" : "var(--danger)"}` }}>
-      {ok ? (
+    <div style={{ marginTop: 18, padding: "10px 12px", borderRadius: 8, background: "var(--panel)", border: `1px solid ${ok ? "var(--line)" : notSent ? "var(--line)" : "var(--danger)"}` }}>
+      {ok && (
         <div style={{ fontSize: 12.5, color: "var(--t1)" }}>
-          Notes emailed to attendees &#10003; Sent to {status.sent_count} attendee{status.sent_count === 1 ? "" : "s"}
-          {status.last_attempt_at && <> &middot; {new Date(status.last_attempt_at).toLocaleString()}</>}
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 6, marginBottom: 4 }}>
+            <span style={{ width: 8, height: 8, borderRadius: "50%", background: "#22c55e" }} />
+            <strong>Email sent successfully ✓</strong>
+          </span>
+          <div style={{ fontSize: 11.5, color: "var(--t3)", marginLeft: 14 }}>
+            Sent to {status.sent_count} attendee{status.sent_count === 1 ? "" : "s"}
+            {status.last_attempt_at && <> &middot; {new Date(status.last_attempt_at).toLocaleString()}</>}
+          </div>
         </div>
-      ) : (
+      )}
+
+      {notSent && (
         <div>
-          <div style={{ fontSize: 12.5, color: "var(--danger)", marginBottom: 6 }}>
-            Email failed to send ({status.sent_count}/{status.total_recipients} attendees reached)
+          <div style={{ fontSize: 12.5, color: "var(--t3)", marginBottom: 8 }}>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+              <span style={{ width: 8, height: 8, borderRadius: "50%", background: "var(--t3)" }} />
+              Email not sent yet
+            </span>
+          </div>
+          <button
+            onClick={() => retry()}
+            disabled={retrying !== null}
+            style={{ padding: "6px 12px", borderRadius: 6, border: "1px solid var(--accent)", background: "var(--accent)", color: "white", fontSize: 12, fontWeight: 500, cursor: retrying ? "default" : "pointer", opacity: retrying ? 0.6 : 1, transition: "opacity 0.2s" }}
+          >
+            {retrying === "*" ? "Sending…" : "Send Email to Attendees"}
+          </button>
+        </div>
+      )}
+
+      {!ok && !notSent && (
+        <div>
+          <div style={{ fontSize: 12.5, color: "var(--danger)", marginBottom: 8, display: "flex", alignItems: "center", gap: 6 }}>
+            <span style={{ width: 8, height: 8, borderRadius: "50%", background: "var(--danger)" }} />
+            Email delivery failed
+          </div>
+          <div style={{ fontSize: 11.5, color: "var(--t3)", marginBottom: 8, marginLeft: 14 }}>
+            {status.sent_count} of {status.total_recipients} attendees reached
           </div>
           {failedRecipients.map((r) => (
-            <div key={r.email} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 11.5, color: "var(--t3)", marginBottom: 4 }}>
-              <span>{r.email} — {r.status.replace("failed_", "")}</span>
+            <div key={r.email} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 11.5, color: "var(--t3)", marginBottom: 6, marginLeft: 14 }}>
+              <span>{r.email}</span>
+              <span style={{ fontSize: 10.5, color: "var(--danger)" }}>({r.status.replace("failed_", "")})</span>
               <button
                 onClick={() => retry(r.email)}
                 disabled={retrying !== null}
-                style={{ padding: "2px 8px", borderRadius: 6, border: "1px solid var(--line)", background: "var(--panel2)", color: "var(--t1)", fontSize: 11, cursor: retrying ? "default" : "pointer" }}
+                style={{ padding: "2px 8px", borderRadius: 4, border: "1px solid var(--line)", background: "var(--panel2)", color: "var(--t1)", fontSize: 10, cursor: retrying ? "default" : "pointer", opacity: retrying === r.email ? 0.6 : 1 }}
               >
                 {retrying === r.email ? "Retrying…" : "Retry"}
               </button>
@@ -226,7 +378,7 @@ function EmailStatusWidget({ meetingId }: { meetingId: string }) {
           <button
             onClick={() => retry()}
             disabled={retrying !== null}
-            style={{ marginTop: 4, padding: "3px 10px", borderRadius: 6, border: "1px solid var(--line)", background: "var(--panel2)", color: "var(--t1)", fontSize: 11.5, cursor: retrying ? "default" : "pointer" }}
+            style={{ marginTop: 8, padding: "6px 12px", borderRadius: 6, border: "1px solid var(--danger)", background: "transparent", color: "var(--danger)", fontSize: 12, fontWeight: 500, cursor: retrying ? "default" : "pointer", opacity: retrying ? 0.6 : 1 }}
           >
             {retrying === "*" ? "Retrying…" : "Retry all failed"}
           </button>
@@ -242,6 +394,24 @@ const notesTabFor = (native: string): TabDescriptor => ({ id: `notes:${native}`,
  *  (meeting.tsx header row), reached the same way the transcript "RECAP" view is reached. */
 export function NotesLinkChip({ native }: { native: string }) {
   const nav = usePreviewPinTab<HTMLButtonElement>(notesTabFor(native));
+  const [emailSent, setEmailSent] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    const checkEmailStatus = async () => {
+      try {
+        const r = await fetch(`/api/email-status/${encodeURIComponent(native)}`, { cache: "no-store" });
+        const data: unknown = r.ok ? await r.json().catch(() => null) : null;
+        if (data && typeof data === "object" && (data as EmailStatus).overall_status) {
+          const status = (data as EmailStatus).overall_status;
+          setEmailSent(status === "sent" || status === "partially_sent");
+        }
+      } catch {
+        /* silent */
+      }
+    };
+    void checkEmailStatus();
+  }, [native]);
+
   return (
     <button onClick={nav.onClick} onDoubleClick={nav.onDoubleClick} title="View generated notes for this meeting"
       style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "4px 10px", borderRadius: 999,
@@ -250,6 +420,7 @@ export function NotesLinkChip({ native }: { native: string }) {
       onMouseEnter={(e) => { e.currentTarget.style.background = "var(--panel2)"; e.currentTarget.style.borderColor = "var(--line2)"; }}
       onMouseLeave={(e) => { e.currentTarget.style.background = "var(--panel)"; e.currentTarget.style.borderColor = "var(--line)"; }}>
       Notes
+      {emailSent === true && <span style={{ width: 6, height: 6, borderRadius: "50%", background: "#22c55e" }} title="Email sent to attendees" />}
     </button>
   );
 }

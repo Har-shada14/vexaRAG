@@ -47,6 +47,38 @@ async def run_user_sync(
     return stamp
 
 
+async def run_google_sync(
+    store: Any, user_id: int, refresh_token: str, *,
+    auto_join_default: bool = True,
+    publish: Optional[Callable[[int, dict], Awaitable[None]]] = None,
+    now: Optional[datetime] = None,
+) -> dict:
+    """The Google-Calendar-API twin of ``run_user_sync`` — same stamp shape, same downstream
+    ``sync_user`` call, same never-raises contract. Kept as a SIBLING function rather than a
+    branch inside ``run_user_sync`` so the existing, already-tested ICS path is untouched by this
+    addition (see calendar_sync/google_calendar.py's module docstring for why this source exists
+    alongside, not instead of, ICS)."""
+    from . import sync_user
+    from .google_calendar import fetch_events
+
+    moment = now or datetime.now(timezone.utc)
+    stamp: dict = {"last_sync": moment.isoformat(), "last_error": None}
+    try:
+        parsed, fetch_err = await fetch_events(refresh_token, now=moment)
+        if parsed is None:
+            stamp["last_error"] = fetch_err or "fetch failed"
+            return stamp
+        result = await sync_user(store, user_id, parsed, auto_join_default=auto_join_default)
+        stamp["counts"] = result.get("counts")
+        if publish is not None:
+            for entry in (result.get("created", []) + result.get("updated", [])
+                          + result.get("cancelled", [])):
+                await publish(user_id, entry)
+    except Exception:
+        stamp["last_error"] = "the Google Calendar API response couldn't be processed"
+    return stamp
+
+
 async def store_stamp(redis_client: Any, user_id: int, stamp: dict) -> None:
     """Best-effort persist of the stamp to ``cal:sync:{user_id}`` (the panel's status read)."""
     try:

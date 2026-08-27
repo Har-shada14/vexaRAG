@@ -57,6 +57,13 @@ export interface OrchestratorDeps {
    *  additionalProperties:true, so this is additive.
    *  Returns `undefined` when nothing degraded. MUST NOT throw. */
   degraded?: () => Record<string, unknown> | undefined;
+  /** Optional — who the bot itself observed in the meeting (today: Teams roster names via
+   *  roster.ts's accumulator). Consulted once, when a TERMINAL event is built, and merged onto
+   *  it — same convention as `degraded` (rides lifecycle.v1 additionalProperties:true as
+   *  `observed_attendees`). This is NOT a fault signal; it is attached at the same point purely
+   *  because "gather everything terminal-worthy, once" is already the pattern `degraded` set.
+   *  Returns `undefined` when nothing was observed. MUST NOT throw. */
+  observedAttendees?: () => Record<string, unknown> | undefined;
   /** Producer clock for lifecycle facts. Injected by tests; each logical event is stamped once
    *  before the lifecycle adapter performs any HTTP retry. */
   now?: () => string;
@@ -140,12 +147,17 @@ export function createOrchestrator(inv: Invocation, deps: OrchestratorDeps) {
     if (isTerminal(status) && deps.degraded) {
       try { degraded = deps.degraded(); } catch { degraded = undefined; }
     }
+    let observedAttendees: Record<string, unknown> | undefined;
+    if (isTerminal(status) && deps.observedAttendees) {
+      try { observedAttendees = deps.observedAttendees(); } catch { observedAttendees = undefined; }
+    }
     await deps.lifecycle.emit({
       ...base,
       status,
       timestamp: extra.timestamp ?? eventTime(),
       ...extra,
       ...(degraded ?? {}),
+      ...(observedAttendees ?? {}),
     });
   };
 

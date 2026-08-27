@@ -21,7 +21,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from referencing import Registry, Resource
 
-from .machine import IllegalTransition, LifecycleSink, MeetingStore, TransitionSource
+from .machine import BotStatus, IllegalTransition, LifecycleSink, MeetingStore, TransitionSource
 from .webhook import build_status_change_envelope, build_typed_envelope
 from ..obs import TraceMiddleware, log_event
 
@@ -60,6 +60,8 @@ def create_app(
     store: Optional[MeetingStore] = None,
     *,
     on_status_change: Optional[Any] = None,
+    speaker_enricher: Optional[Any] = None,
+    session_factory: Optional[Any] = None,
 ) -> FastAPI:
     """Build the receiver app. `store` lets the eval inspect record state after POSTs.
 
@@ -67,6 +69,9 @@ def create_app(
     sealed `meeting.status_change` webhook.v1 envelope and hands it here. The eval injects a sink
     that records every delivery; production wires the WebhookSink. The receiver is a bot callback,
     so transitions it drives carry `transition_source=bot_callback`.
+
+    `speaker_enricher` (optional) is called when Teams meetings reach COMPLETED status to enrich
+    speaker names from Microsoft Graph API (post-meeting diarization).
     """
     app = FastAPI(title="meeting-api · lifecycle receiver", version="0.12.0")
     # Use `is None` — an empty MeetingStore is falsy (len == 0), so `store or ...`
@@ -121,6 +126,22 @@ def create_app(
                 },
             )
         rec = change.record
+
+        # 2a. Enrich Teams speaker names from Graph API (post-meeting diarization).
+        #     Non-blocking: failures are logged but never fail the callback response.
+        if (rec.status == BotStatus.COMPLETED and rec.platform == "teams" and
+            speaker_enricher is not None and session_factory is not None):
+            try:
+                await speaker_enricher(session_factory, rec.connection_id, rec.platform, rec.native_id)
+            except Exception as e:
+                log_event(
+                    "speaker_enrichment_failed",
+                    audience="system",
+                    level="warning",
+                    span="lifecycle.callback",
+                    meeting_id=rec.connection_id,
+                    fields={"error": str(e)},
+                )
 
         # 3. Emit the meeting.status_change webhook (sealed webhook.v1 envelope), plus the TYPED
         #    event the transition maps to (meeting.started / meeting.completed / bot.failed) —

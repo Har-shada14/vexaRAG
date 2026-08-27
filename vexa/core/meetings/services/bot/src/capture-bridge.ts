@@ -298,6 +298,12 @@ export async function startCaptureBridge(
   onChat?: (sender: string, text: string) => void,
   /** Active-phase silence signal. It remains unavailable until page capture reports ready. */
   activity?: RemoteAudioActivityTap,
+  /** Teams roster snapshot sink — every currently-rendered participant's name (NOT gated on
+   *  who is speaking; see @vexa/teams-capture's `getRoster()`). Polled periodically while the
+   *  page-side TeamsSpeakers watcher is alive and unioned by the caller (createRosterAccumulator)
+   *  into the meeting's `observed_attendees` — the bot's own answer to "who was actually here",
+   *  independent of any calendar invite. */
+  onRosterSnapshot?: (names: string[]) => void,
 ): Promise<() => Promise<void>> {
   const mixed = isMixedLanePlatform(inv.platform);
   const jitsi = inv.platform === 'jitsi';
@@ -359,6 +365,11 @@ export async function startCaptureBridge(
   await page.exposeFunction('__vexaChatMessage', (sender: string, text: string): void => {
     try { onChat?.(sender, text); } catch (e) { console.error(`[bot] chat sink rejected: ${String(e)}`); }
   }).catch(() => { /* optional */ });
+  // Teams roster snapshot → the accumulator the composition root merges onto the terminal
+  // lifecycle event. Never throws into the page (a bad name list must not affect the meeting).
+  await page.exposeFunction('__vexaRosterSnapshot', (names: string[]): void => {
+    try { onRosterSnapshot?.(names); } catch (e) { console.error(`[bot] roster sink rejected: ${String(e)}`); }
+  }).catch(() => { /* optional */ });
 
   // ── Start the page-side capture (VexaBrowserUtils preferred; production inline fallback). ──
   // The body of this callback runs IN THE BROWSER (Playwright serializes it); DOM globals are
@@ -413,6 +424,19 @@ export async function startCaptureBridge(
             onSpeaking: (name: string, _id: string, isEnd: boolean, tMs: number) =>
               w.__vexaSpeakerHint?.(name, tMs, isEnd),
           });
+          // Full-roster snapshot — independent of who is speaking (getRoster() has no
+          // hasRequiredSignal gate). Polled, not event-driven: a roster is "who's on screen
+          // right now", not a state transition, so there is no natural event to hang this off
+          // of. 10s cadence matches the existing rescanInterval's order of magnitude inside
+          // getRoster()'s own module; cheap (one DOM query pass), never blocks capture.
+          if (!w.__vexaRosterPoll) {
+            w.__vexaRosterPoll = (globalThis as any).setInterval(() => {
+              try {
+                const names = w.__vexaTeamsSpeakers?.getRoster?.();
+                if (names && names.length) w.__vexaRosterSnapshot?.(names);
+              } catch (e) { w.logBot?.('[TeamsSpeakers] roster poll failed: ' + String(e)); }
+            }, 10000);
+          }
         }
         // COR-14/WEEK-30: a SECOND, independent WHO signal — Teams' live-captions DOM (a real
         // name bound to real utterance text), crossing as its OWN hint kind ('caption') so it
@@ -497,6 +521,7 @@ export async function startCaptureBridge(
       const w = (globalThis as any) as Record<string, any>;
       try { w.__vexaGmeetCapture?.stop?.(); } catch { /* best-effort */ }
       try { w.__vexaTeamsSpeakers?.destroy?.(); w.__vexaTeamsSpeakers = null; } catch { /* best-effort */ }
+      try { if (w.__vexaRosterPoll) { (globalThis as any).clearInterval(w.__vexaRosterPoll); w.__vexaRosterPoll = null; } } catch { /* best-effort */ }
       try { w.__vexaTeamsCaptionHints?.destroy?.(); w.__vexaTeamsCaptionHints = null; } catch { /* best-effort */ }
       try { w.__vexaJitsiSpeakers?.destroy?.(); w.__vexaJitsiSpeakers = null; } catch { /* best-effort */ }
       try { w.__vexaJitsiChat?.destroy?.(); w.__vexaJitsiChat = null; } catch { /* best-effort */ }

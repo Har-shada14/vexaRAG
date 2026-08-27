@@ -7,8 +7,8 @@ from sqlalchemy.orm import declarative_base, sessionmaker
 from sqlalchemy.pool import StaticPool
 
 DATABASE_URL = os.environ.get(
-    "KG_DATABASE_URL",
-    "postgresql+psycopg://vexa_custom:vexa_custom@localhost:5463/knowledge_graph",
+    "DATABASE_URL",
+    "postgresql+psycopg://vexa_custom:vexa_custom@db:5432/knowledge_graph",
 )
 
 # SQLite (tests only — production is always Postgres): a plain engine hands each connection

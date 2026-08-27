@@ -35,6 +35,7 @@ load_dotenv()  # MUST run before importing modules below — they read MS_CLIENT
 
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.responses import RedirectResponse
+from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
@@ -58,6 +59,14 @@ MAX_TRANSIENT_RETRIES = int(os.environ.get("EMAIL_MAX_TRANSIENT_RETRIES", "3"))
 BACKOFF_SECONDS = [float(x) for x in os.environ.get("EMAIL_RETRY_BACKOFF_SECONDS", "2,5,10").split(",")]
 
 app = FastAPI(title="email-sender")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 Base.metadata.create_all(bind=engine)
 

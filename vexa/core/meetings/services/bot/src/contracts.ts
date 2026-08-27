@@ -58,6 +58,12 @@ export interface LifecycleEvent {
   /** The control-plane channels found unreachable when `infra_fault` is set (e.g. the
    *  meeting-api callback and/or redis). Additive; same liberal-ingestion rationale. */
   unreachable_channels?: string[];
+  /** Names the bot itself observed rendered in the meeting UI (roster.ts's accumulator, fed by
+   *  @vexa/teams-capture's getRoster() for Teams today) — independent of any calendar invite,
+   *  and present even for a pasted-link join. No email (a display name is all the platform UI
+   *  ever gives the bot), so this is deliberately a DIFFERENT field from any calendar-sourced
+   *  attendee list. Additive; same liberal-ingestion rationale as infra_fault/stt_fault. */
+  observed_attendees?: { name: string }[];
 }
 
 /** The legal transitions — the machine the bot MUST obey (lifecycle.v1/README.md). */

@@ -70,10 +70,14 @@ def verify_password_constant_time_if_missing() -> None:
     _pwd_context.verify(secrets.token_urlsafe(16), _DUMMY_HASH)
 
 
-def create_access_token(*, user_id: str, email: str) -> tuple[str, datetime]:
+def create_access_token(*, user_id: str, email: str, department_id: Optional[str] = None, role: Optional[str] = None) -> tuple[str, datetime]:
     now = datetime.now(timezone.utc)
     expires_at = now + ACCESS_TOKEN_TTL
     payload = {"sub": user_id, "email": email, "type": "access", "iat": now, "exp": expires_at}
+    if department_id:
+        payload["department_id"] = department_id
+    if role:
+        payload["role"] = role
     return jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGORITHM), expires_at
 
 

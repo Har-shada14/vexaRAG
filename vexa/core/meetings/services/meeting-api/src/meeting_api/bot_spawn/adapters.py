@@ -104,7 +104,7 @@ class SqlAlchemyMeetingRepo:
             stmt = (
                 select(Meeting)
                 .where(
-                    Meeting.status.in_(["requested", "joining", "awaiting_admission", "active", "stopping"]),
+                    Meeting.status.in_(["requested", "joining", "awaiting_admission", "active"]),
                     Meeting.data["auth_userdata_path"].astext == userdata_s3_path,
                 )
                 .order_by(Meeting.created_at.desc())

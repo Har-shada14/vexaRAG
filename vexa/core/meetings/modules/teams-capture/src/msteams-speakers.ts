@@ -94,6 +94,14 @@ export interface TeamsSpeakersOptions {
 export interface TeamsSpeakers {
   /** Names currently in 'speaking' state. */
   getSpeaking(): string[];
+  /** A full-roster snapshot — every currently-rendered participant's name, NOT gated on
+   *  `hasRequiredSignal` (unlike the speaking-detection path above, which only observes a tile
+   *  once it carries a voice-level signal). Reuses the SAME `teamsParticipantSelectors` +
+   *  `extractName()` this module already proves work in production; this is a second, independent
+   *  READ of the same DOM, not a new detection mechanism. A silent attendee who never speaks is
+   *  invisible to `getSpeaking()`'s state machine but IS visible here, because a roster/tile
+   *  element renders for every participant Teams shows, whether or not they ever speak. */
+  getRoster(): string[];
   destroy(): void;
 }
 
@@ -133,12 +141,24 @@ export function createTeamsSpeakers(opts: TeamsSpeakersOptions): TeamsSpeakers {
     return id!;
   }
 
-  function extractName(element: HTMLElement): string {
-    const forbidden = [
-      'more_vert', 'mic_off', 'mic', 'videocam', 'videocam_off',
-      'present_to_all', 'devices', 'speaker', 'speakers', 'microphone',
-      'camera', 'camera_off', 'share', 'chat', 'participant', 'user',
-    ];
+  const NAME_FORBIDDEN_WORDS = [
+    'more_vert', 'mic_off', 'mic', 'videocam', 'videocam_off',
+    'present_to_all', 'devices', 'speaker', 'speakers', 'microphone',
+    'camera', 'camera_off', 'share', 'chat', 'participant', 'user',
+  ];
+  function isPlausibleName(nameText: string): boolean {
+    if (!nameText) return false;
+    if (NAME_FORBIDDEN_WORDS.some(sub => nameText.toLowerCase().includes(sub.toLowerCase()))) return false;
+    return nameText.length > 1 && nameText.length < 50;
+  }
+
+  /** Descendant-selector search ONLY — the original strategy, unchanged in behavior.
+   *  Reliable when Teams nests a dedicated name element inside the tile, but this is
+   *  exactly the part that has gone stale across Teams releases before (see the
+   *  COR-14/WEEK-30 note on teamsNameSelectors above: a prior hashed-classname rotation
+   *  silently broke this same search once already, collapsing every speaker into the
+   *  generic fallback) — extractName() no longer relies on this alone; see below. */
+  function extractNameFromDescendants(element: HTMLElement): string {
     for (const selector of teamsNameSelectors) {
       const nameElement = element.querySelector(selector) as HTMLElement | null;
       if (!nameElement) continue;
@@ -148,18 +168,111 @@ export function createTeamsSpeakers(opts: TeamsSpeakersOptions): TeamsSpeakers {
         nameElement.getAttribute('aria-label');
       if (!nameText || !nameText.trim()) continue;
       nameText = nameText.trim();
-      if (forbidden.some(sub => nameText!.toLowerCase().includes(sub.toLowerCase()))) continue;
-      if (nameText.length > 1 && nameText.length < 50) return nameText;
+      if (isPlausibleName(nameText)) return nameText;
     }
-    const ariaLabel = element.getAttribute('aria-label');
-    if (ariaLabel && ariaLabel.includes('name')) {
-      const m = ariaLabel.match(/name[:\s]+([^,]+)/i);
-      if (m && m[1]) {
-        const nameText = m[1].trim();
-        if (nameText.length > 1 && nameText.length < 50) return nameText;
-      }
+    return '';
+  }
+
+  /** The element's OWN aria-label/title — some Teams tile types (e.g. a video frame) carry
+   *  the participant's display name directly as their own attribute rather than nesting a
+   *  separate name element, which extractNameFromDescendants cannot see (it only looks at
+   *  DESCENDANTS). Handles both a bare name ("John Doe") and a compound label ("Video, name:
+   *  John Doe, muted") by preferring the "name: ..." portion when present. */
+  function ownAttributeName(element: HTMLElement): string {
+    for (const raw of [element.getAttribute('aria-label'), element.getAttribute('title')]) {
+      if (!raw) continue;
+      const m = raw.match(/name[:\s]+([^,]+)/i);
+      const candidate = (m && m[1] ? m[1] : raw).trim();
+      if (isPlausibleName(candidate)) return candidate;
     }
+    return '';
+  }
+
+  /** Teams sometimes renders TWO separate DOM nodes sharing the SAME `data-acc-element-id`
+   *  for one participant: an invisible/a11y "arrow-navigator" `menuitem` proxy (used for
+   *  keyboard navigation across the video gallery) that carries the voice-level signal, and a
+   *  separate visible tile/roster-row that carries the actual name. Real demo evidence
+   *  (2026-08-17 meeting 457080427132050, captured by logUnresolvedNameProbe below): the
+   *  signal-bearing element was EXACTLY this proxy shape — `role="menuitem"
+   *  data-acc-id="arrow-navigator-…" data-acc-element-id="<guid>"` — with no name anywhere in
+   *  itself, its descendants, or its near ancestors, because there genuinely is none there to
+   *  find; the name lives only on the OTHER node sharing the same `data-acc-element-id`.
+   *  Cross-referencing by that shared id — instead of DOM proximity — finds it. */
+  function nameFromAccElementIdPeer(element: HTMLElement): string {
+    const accId = element.getAttribute('data-acc-element-id');
+    if (!accId) return '';
+    const candidates = document.querySelectorAll('[data-acc-element-id]');
+    for (const node of Array.from(candidates)) {
+      if (!(node instanceof HTMLElement) || node === element) continue;
+      if (node.getAttribute('data-acc-element-id') !== accId) continue;
+      const name = extractNameFromDescendants(node) || ownAttributeName(node);
+      if (name) return name;
+    }
+    return '';
+  }
+
+  /** Real demo evidence (2026-08-17 Teams meeting): tiles carrying the voice-level signal
+   *  (`hasRequiredSignal` true) resolved to an EMPTY name for the entire meeting — every
+   *  segment therefore published under pipeline.ts's generic 'Speaker' fallback instead of
+   *  a real name. This means teamsNameSelectors' descendant search found nothing in these
+   *  specific tiles' subtrees on this Teams build — the same selector-rot failure mode the
+   *  COR-14/WEEK-30 fix above already hit once. extractName widens the search several ways —
+   *  own attributes, a shallow ancestor walk (the name-bearing row is sometimes a close
+   *  ANCESTOR of the signal-bearing tile), and finally a cross-reference by shared
+   *  `data-acc-element-id` (the diagnostic log this fix added caught the tile as an
+   *  a11y arrow-navigator proxy with the real name on a separate peer node) — and logs a
+   *  one-time diagnostic dump when all of it still fails, so the next real meeting's logs
+   *  show the exact markup instead of another blind guess. */
+  function extractName(element: HTMLElement): string {
+    let name = extractNameFromDescendants(element);
+    if (name) return name;
+    name = ownAttributeName(element);
+    if (name) return name;
+    let ancestor = element.parentElement;
+    for (let hops = 0; ancestor && hops < 2; hops++, ancestor = ancestor.parentElement) {
+      name = extractNameFromDescendants(ancestor) || ownAttributeName(ancestor);
+      if (name) return name;
+    }
+    name = nameFromAccElementIdPeer(element);
+    if (name) return name;
     return '';   // name not resolvable yet — emit NO hint rather than a meaningless GUID
+  }
+
+  /** One-time-per-element diagnostic when a signal-bearing tile's name still won't resolve
+   *  after all of extractName's strategies — ground truth for the ACTUAL markup instead of
+   *  another guess, should the widening above still not be enough on some Teams build.
+   *
+   *  2026-08-17 follow-up: the data-acc-element-id cross-reference (nameFromAccElementIdPeer)
+   *  shipped but STILL didn't resolve names in the very next real meeting — this diagnostic
+   *  only ever dumped the unresolved tile itself, never showing WHY the peer search came up
+   *  empty (no peer element at all vs. a peer that itself has no name). Rather than guess a
+   *  third fix blind, this now also dumps that peer-search outcome, so the next meeting's
+   *  logs answer the actual open question instead of leaving it a guess again. */
+  const nameProbeLogged = new WeakSet<HTMLElement>();
+  function logUnresolvedNameProbe(element: HTMLElement, id: string): void {
+    if (nameProbeLogged.has(element)) return;
+    nameProbeLogged.add(element);
+    const cls = typeof element.className === 'string' ? element.className : String(element.className || '');
+    const html = typeof element.outerHTML === 'string' ? element.outerHTML : '';
+    log(`🩺 [TeamsSpeakers] name still unresolved for signal-bearing tile (${id}) — ` +
+      `tag=${element.tagName} class="${cls.slice(0, 120)}" html=${html.slice(0, 300)}`);
+
+    const accId = element.getAttribute('data-acc-element-id');
+    if (!accId) {
+      log(`🩺 [TeamsSpeakers] (${id}) has no data-acc-element-id at all — the peer cross-reference never had an id to search on.`);
+      return;
+    }
+    const peers = Array.from(document.querySelectorAll('[data-acc-element-id]'))
+      .filter((n): n is HTMLElement => n instanceof HTMLElement && n !== element && n.getAttribute('data-acc-element-id') === accId);
+    if (peers.length === 0) {
+      log(`🩺 [TeamsSpeakers] (${id}) data-acc-element-id="${accId}" has NO other element sharing it anywhere in the document — the named tile for this participant may not be rendered at all (virtualized gallery?), not just differently shaped.`);
+      return;
+    }
+    for (const peer of peers.slice(0, 3)) {
+      const peerCls = typeof peer.className === 'string' ? peer.className : String(peer.className || '');
+      const peerHtml = typeof peer.outerHTML === 'string' ? peer.outerHTML : '';
+      log(`🩺 [TeamsSpeakers] (${id}) peer sharing data-acc-element-id — tag=${peer.tagName} class="${peerCls.slice(0, 120)}" html=${peerHtml.slice(0, 300)}`);
+    }
   }
 
   function getIdentity(element: HTMLElement): Identity {
@@ -271,6 +384,7 @@ export function createTeamsSpeakers(opts: TeamsSpeakersOptions): TeamsSpeakers {
     const identity = getIdentity(element);
     (element as any).dataset.vexaObserverAttached = 'true';
     log(`👁️ [TeamsSpeakers] Observing: ${identity.name} (${identity.id})`);
+    if (!identity.name) logUnresolvedNameProbe(element, identity.id);
     const voiceOutline = element.querySelector(VOICE_LEVEL_SELECTOR) as HTMLElement | null;
     if (!voiceOutline) return;
     const voiceObserver = new MutationObserver(() => checkAndEmit(identity));
@@ -349,10 +463,30 @@ export function createTeamsSpeakers(opts: TeamsSpeakersOptions): TeamsSpeakers {
         if (ident.id !== id) continue;
         if (!ident.name) ident.name = extractName(ident.element);   // name may have rendered since
         if (ident.name) opts.onSpeaking(ident.name, ident.id, false, Date.now());
+        else logUnresolvedNameProbe(ident.element, ident.id);
         break;
       }
     }
   }, 2000) as unknown as number;
+
+  function getRoster(): string[] {
+    const names = new Set<string>();
+    const allSelectors = [...teamsParticipantSelectors, '[role="menuitem"]'];
+    const seenEls = new WeakSet<HTMLElement>();
+    for (const selector of allSelectors) {
+      document.querySelectorAll(selector).forEach((el) => {
+        if (!(el instanceof HTMLElement) || seenEls.has(el)) return;
+        seenEls.add(el);
+        // The SAME extractName() the speaking-detection path uses — no hasRequiredSignal gate
+        // here, so a participant who never speaks is still read.
+        const name = extractName(el);
+        if (!name) return;
+        if (selfLower && name.toLowerCase().includes(selfLower)) return; // never report the bot itself
+        names.add(name);
+      });
+    }
+    return Array.from(names);
+  }
 
   return {
     getSpeaking(): string[] {
@@ -363,6 +497,7 @@ export function createTeamsSpeakers(opts: TeamsSpeakersOptions): TeamsSpeakers {
       }
       return names;
     },
+    getRoster,
     destroy(): void {
       destroyed = true;
       clearInterval(rescanInterval);
@@ -490,11 +625,48 @@ export function createTeamsCaptionHints(opts: TeamsCaptionHintsOptions): TeamsCa
       if (!moreButton) { log('⚠️ [TeamsCaptions] "More" button not found — dom-outline hints only'); return; }
       moreButton.click();
       await new Promise((r) => setTimeout(r, 600));
-      const captionsItem = Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]'))
-        .find((el) => /live caption/i.test(el.textContent || ''));
-      if (!captionsItem) { log('⚠️ [TeamsCaptions] "Turn on live captions" menu item not found — dom-outline hints only'); return; }
+      // Real 2026-08-17 meeting evidence: the "More" menu's actual item is a bare top-level
+      // "Captions" entry — not "Turn on live captions" (that text does not appear anywhere in
+      // this Teams build's menu). /live caption/i therefore NEVER matched, so captions never
+      // got enabled. Match the real label instead — anchored (^...$) so it can't accidentally
+      // match an unrelated item that merely contains the word (e.g. a future "Caption settings").
+      const menuItems = Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]'));
+      const captionsItem = menuItems.find((el) => /^captions?$/i.test((el.textContent || '').trim()))
+        || menuItems.find((el) => /live caption/i.test(el.textContent || ''));
+      if (!captionsItem) {
+        // Real evidence over another guess: dump what the "More" menu ACTUALLY contains right
+        // now, so a rename/relocation of the captions item can be fixed precisely instead of
+        // guessed at blind (2026-08-17: this menu-item search also failed in a real meeting).
+        const labels = menuItems.map((el) => (el.textContent || '').trim()).filter(Boolean).slice(0, 20);
+        log(`⚠️ [TeamsCaptions] no "Captions" menu item found — dom-outline hints only. ` +
+          `More-menu items seen (${menuItems.length} total): ${JSON.stringify(labels)}`);
+        return;
+      }
       captionsItem.click();
-      log('✅ [TeamsCaptions] Requested live captions on');
+      log(`✅ [TeamsCaptions] Clicked "${(captionsItem.textContent || '').trim()}"`);
+
+      // Some Teams builds toggle captions directly on that one click; others open a SECOND-level
+      // flyout (e.g. a "Turn on live captions" item, or a language picker) that must be clicked
+      // too. Poll briefly for the wrapper to appear; if it hasn't after ~2s, look for a NEW
+      // menuitem (one that wasn't in the first menu) mentioning "caption" and click that too.
+      for (let attempt = 0; attempt < 4; attempt++) {
+        await new Promise((r) => setTimeout(r, 500));
+        if (document.querySelector(CAPTIONS_WRAPPER_SELECTOR)) {
+          log('✅ [TeamsCaptions] Captions wrapper appeared — live captions are on');
+          return;
+        }
+      }
+      const submenuItems = Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]'))
+        .filter((el) => !menuItems.includes(el));
+      const subCaptionsItem = submenuItems.find((el) => /caption/i.test(el.textContent || ''));
+      if (subCaptionsItem) {
+        subCaptionsItem.click();
+        log(`✅ [TeamsCaptions] Clicked second-level "${(subCaptionsItem.textContent || '').trim()}"`);
+      } else if (!document.querySelector(CAPTIONS_WRAPPER_SELECTOR)) {
+        const subLabels = submenuItems.map((el) => (el.textContent || '').trim()).filter(Boolean).slice(0, 20);
+        log(`⚠️ [TeamsCaptions] clicked "Captions" but no wrapper appeared and no second-level caption item found. ` +
+          `New items seen after click (${submenuItems.length} total): ${JSON.stringify(subLabels)}`);
+      }
     } catch (e) {
       log(`⚠️ [TeamsCaptions] enable attempt failed (non-fatal, dom-outline hints only): ${e instanceof Error ? e.message : String(e)}`);
     }

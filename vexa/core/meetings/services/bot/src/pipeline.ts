@@ -145,13 +145,17 @@ function laneSink(publish: TranscriptSink['publish'], onError?: (e: unknown) => 
  *  absolute_start_time and the dashboard renderer SKIPS every pending draft (it keys on absolute
  *  time), so Teams/Zoom transcripts only appeared after a reload (the REST read re-derives it). */
 function chunkToBotSegment(speaker: string, c: ChunkSegment, completed: boolean): TranscriptSegment {
+  const botSpeaker = /^seg_\d+$/.test(speaker) ? 'Speaker' : speaker;
+  if (/^seg_\d+$/.test(speaker)) {
+    console.log(`[DIAG:diarization] segment_id=${c.segmentId} cluster=${speaker} time=${(c.startMs/1000).toFixed(1)}..${(c.endMs/1000).toFixed(1)} text_len=${c.text.length}`);
+  }
   return {
     segment_id: c.segmentId,
     // Provisional cluster ids (seg_N) are an internal key, never a display name; while
     // unattributed, emit the stable 'Speaker' label the gmeet lane uses (gmeet-pipeline.ts:52)
     // so per-speaker consumers group as one speaker, not hundreds; late attribution still
     // repaints by segment_id.
-    speaker: /^seg_\d+$/.test(speaker) ? 'Speaker' : speaker,
+    speaker: botSpeaker,
     speaker_key: c.segmentId,
     text: c.text,
     start: c.startMs / 1000,

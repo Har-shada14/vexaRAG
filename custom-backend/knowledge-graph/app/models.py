@@ -39,14 +39,30 @@ DEFAULT_SOURCE_TYPE = "meeting"
 
 
 class Person(Base):
-    """One row per distinct attendee/assignee, deduplicated by email (the only stable identifier
-    meeting-api's attendee data actually carries — see meeting_client.fetch_attendees)."""
+    """One row per distinct attendee/assignee. Two identity tiers, in order of reliability:
+
+    1. Calendar-sourced (``meeting_client.fetch_attendees``, email present) — deduplicated by
+       ``email``, a stable, collision-free identifier.
+    2. Bot-observed-only (``meeting_client.fetch_observed_attendee_names``, e.g. a Teams roster
+       name the bot itself read off the meeting UI) — NO email exists for this signal at all, so
+       ``email`` is nullable and these rows dedupe by case-insensitive exact NAME match instead
+       (``extraction._get_or_create_person_by_name_only``). This is a real, weaker identity
+       signal than email: two different real people sharing a display name collide here. Stated
+       plainly, not hidden — it is the best available signal when no email exists, not a claim
+       of email-grade reliability. A bot-observed name that happens to match an EXISTING
+       email-having person (e.g. Dipali was already a calendar attendee elsewhere) resolves to
+       that same person rather than creating a second, email-less row.
+
+    Postgres allows multiple NULL values in a UNIQUE column (NULL is never equal to NULL), so
+    any number of name-only, email-less rows can coexist without violating the email uniqueness
+    calendar-sourced persons still rely on.
+    """
 
     __tablename__ = "person"
 
     person_id = Column(String, primary_key=True, default=_new_id)
     name = Column(String, nullable=True)
-    email = Column(String, unique=True, index=True, nullable=False)
+    email = Column(String, unique=True, index=True, nullable=True)
 
 
 class Meeting(Base):

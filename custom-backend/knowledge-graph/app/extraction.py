@@ -10,6 +10,7 @@ import logging
 from datetime import datetime
 from typing import Optional
 
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from . import meeting_client, notes_client
@@ -34,6 +35,30 @@ def _get_or_create_person(db: Session, *, email: str, name: Optional[str]) -> Pe
     person = Person(email=email, name=name)
     db.add(person)
     db.flush()  # need person.person_id before it's referenced by meeting_attendee/assigned_person_id
+    return person
+
+
+def _get_or_create_person_by_name_only(db: Session, *, name: str) -> Person:
+    """A bot-observed roster name with NO email at all (see meeting_client's
+    fetch_observed_attendee_names docstring for why). Case-insensitive EXACT match against ANY
+    existing person — email-having or not: if 'Dipali <dipali@x.com>' already exists from a
+    calendar-synced meeting, a later bot-observed 'Dipali' resolves to THAT SAME record rather
+    than creating a second, email-less duplicate. No match -> a NEW email-less Person.
+
+    LIMITATION, stated plainly: two different real people sharing a display name collide here —
+    there is no email to disambiguate them. This is the best available signal for a bot-observed
+    name alone, never claimed to be as reliable as email-keyed matching."""
+    name_norm = name.strip()
+    person = (
+        db.query(Person)
+        .filter(func.lower(Person.name) == name_norm.lower())
+        .first()
+    )
+    if person is not None:
+        return person
+    person = Person(email=None, name=name_norm)
+    db.add(person)
+    db.flush()
     return person
 
 
@@ -70,6 +95,24 @@ async def sync_meeting(db: Session, *, native_meeting_id: str, platform: str, ti
         _get_or_create_person(db, email=a["email"], name=a.get("name"))
         for a in attendees_raw
     ]
+
+    # Bot-observed roster (no email — see meeting_client.fetch_observed_attendee_names). Skip a
+    # name already covered by a calendar-sourced (email) attendee of THIS meeting outright (avoids
+    # an unnecessary lookup); _get_or_create_person_by_name_only's own query still catches the
+    # cross-meeting case (the same person, seen by email elsewhere, observed by name here) via its
+    # name match against ALL persons, not just this meeting's. Then dedupe by person_id before
+    # appending — the meeting_attendee insert below has a composite (meeting_id, person_id) PK, so
+    # the SAME person appearing via both sources must land in `attendees` exactly once.
+    observed_names = await meeting_client.fetch_observed_attendee_names(platform, native_meeting_id)
+    already_named = {p.name.strip().lower() for p in attendees if p.name}
+    attendee_ids = {p.person_id for p in attendees}
+    for name in observed_names:
+        if name.strip().lower() in already_named:
+            continue
+        person = _get_or_create_person_by_name_only(db, name=name)
+        if person.person_id not in attendee_ids:
+            attendee_ids.add(person.person_id)
+            attendees.append(person)
 
     meeting = db.get(Meeting, native_meeting_id)
     if meeting is None:
