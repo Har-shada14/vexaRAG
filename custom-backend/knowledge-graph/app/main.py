@@ -37,6 +37,9 @@ from contextlib import asynccontextmanager
 from typing import Optional
 
 from fastapi import Depends, FastAPI, HTTPException
+from fastapi.staticfiles import StaticFiles
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -48,12 +51,36 @@ from .schemas import (
     MeetingDetailOut, MeetingGraphOut, MeetingOut, MeetingSummaryOut, PersonGraphOut, PersonOut,
     PersonSummaryOut, ProjectGraphOut, ResolveFactIn, ReviewFactOut, SyncResultOut,
 )
+from .rbac import seed_standard_departments, seed_default_rbac_rules
+from .routes_rbac import router as rbac_router
+from .routes_meetings import router as meetings_router
 
 logger = logging.getLogger("knowledge-graph")
 
-Base.metadata.create_all(bind=engine)
+# Create all database tables (existing + RBAC)
+# Note: RBAC models use the same Base, so this creates all tables
+try:
+    Base.metadata.create_all(bind=engine, checkfirst=True)
+except Exception as e:
+    # If tables already exist, that's fine - continue
+    logger.debug("Database tables initialization: %s", e)
 
 POLL_INTERVAL_SECONDS = int(os.environ.get("KG_POLL_INTERVAL_SECONDS", "20"))
+
+
+# Initialize RBAC system (seed departments and rules)
+def _initialize_rbac():
+    """Initialize RBAC on startup."""
+    try:
+        db = SessionLocal()
+        try:
+            seed_standard_departments(db)
+            seed_default_rbac_rules(db)
+            logger.info("RBAC system initialized: standard departments and rules seeded")
+        finally:
+            db.close()
+    except Exception as e:
+        logger.warning("RBAC initialization failed: %s", e)
 
 
 async def _poll_loop() -> None:
@@ -91,12 +118,48 @@ async def _poll_loop() -> None:
 
 @asynccontextmanager
 async def _lifespan(app: FastAPI):
+    # Initialize RBAC on startup
+    _initialize_rbac()
+
+    # Start background polling loop
     task = asyncio.create_task(_poll_loop())
     yield
     task.cancel()
 
 
 app = FastAPI(title="knowledge-graph", lifespan=_lifespan)
+
+# Add CORS middleware for frontend integration
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],  # Allow all origins (dev only)
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Register RBAC routes
+app.include_router(rbac_router)
+app.include_router(meetings_router)
+
+# Mount static files (frontend UI)
+static_dir = os.path.join(os.path.dirname(__file__), "static")
+if os.path.exists(static_dir):
+    app.mount("/static", StaticFiles(directory=static_dir), name="static")
+    logger.info("Static files mounted at /static")
+
+
+@app.get("/")
+def root():
+    """Serve frontend UI."""
+    app_dir = os.path.dirname(os.path.abspath(__file__))
+    index_path = os.path.join(app_dir, "static", "index.html")
+    logger.debug(f"Attempting to serve index from: {index_path}")
+    if os.path.exists(index_path):
+        logger.debug(f"Serving index.html from {index_path}")
+        return FileResponse(index_path, media_type="text/html")
+    logger.warning(f"index.html not found at {index_path}")
+    return {"message": "Knowledge Graph Service", "ui": "/static/index.html"}
 
 
 @app.get("/health")

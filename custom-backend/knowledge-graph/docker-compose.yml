@@ -7,12 +7,37 @@ services:
       POSTGRES_PASSWORD: vexa_custom
       POSTGRES_DB: knowledge_graph
     ports:
-      # Host 5463 — outside every port Vexa's own compose stack uses, and the next free one
-      # after projects (5459), notes-generation (5460), email-sender/knowledge-base (5461,
-      # pre-existing conflict between those two, not introduced here), and auth (5462).
       - "5463:5432"
     volumes:
       - knowledge_graph_db_data:/var/lib/postgresql/data
+    restart: always
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vexa_custom -d knowledge_graph"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  knowledge-graph:
+    build: .
+    container_name: custom-backend-knowledge-graph
+    ports:
+      - "9108:9108"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg://vexa_custom:vexa_custom@db:5432/knowledge_graph
+      KB_CLIENT_BASE_URL: ${KB_CLIENT_BASE_URL:-http://host.docker.internal:9107}
+      KG_POLL_INTERVAL_SECONDS: ${KG_POLL_INTERVAL_SECONDS:-20}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-dev-secret-key-change-in-production}
+      NOTES_DATABASE_URL: ${NOTES_DATABASE_URL:-}
+    restart: always
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:9108/health')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 5s
 
 volumes:
   knowledge_graph_db_data:
