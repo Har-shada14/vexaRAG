@@ -1,35 +1,44 @@
-/** Who-am-I — reads the httpOnly `vexa-user-info` cookie (set at login). The login gate calls this to
- *  decide whether to show the email-entry form. No backend round-trip: presence of the auth + user-info
- *  cookies means authenticated. */
+/**
+ * GET /api/auth/me — Current authenticated user
+ *
+ * Uses the authentication boundary (getCurrentAuthenticatedUser) to:
+ * 1. Read vexa-token from httpOnly cookies (server-side only)
+ * 2. Validate token through Vexa admin-api
+ * 3. Return trusted user identity (userId, email, name, isAdmin)
+ *
+ * SECURITY:
+ * - Cookies are httpOnly (JavaScript cannot access)
+ * - Validation happens server-side (not client-side)
+ * - Identity comes from Vexa, not from browser
+ * - Cannot be spoofed by client
+ */
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
-import { AUTH_COOKIE, USER_INFO_COOKIE } from "../adminApi";
+import { getCurrentAuthenticatedUser } from "@/lib/auth-context";
 
 export const dynamic = "force-dynamic";
 
 const NO_STORE = { "Cache-Control": "no-store, no-cache, must-revalidate" } as const;
 
 export async function GET() {
-  const cookieStore = await cookies();
-  const token = cookieStore.get(AUTH_COOKIE)?.value;
-  const info = cookieStore.get(USER_INFO_COOKIE)?.value;
+  const user = await getCurrentAuthenticatedUser();
 
-  if (!token) {
-    return NextResponse.json({ authenticated: false }, { status: 401, headers: NO_STORE });
-  }
-
-  let email: string | undefined;
-  let name: string | undefined;
-  if (info) {
-    try {
-      ({ email, name } = JSON.parse(info) as { email?: string; name?: string });
-    } catch {
-      /* malformed cookie — still authenticated by the token, just no email to show */
-    }
+  if (!user.ok) {
+    return NextResponse.json(
+      { authenticated: false, error: user.error },
+      { status: user.status, headers: NO_STORE }
+    );
   }
 
   return NextResponse.json(
-    { authenticated: true, user: { email: email ?? null, name: name ?? null } },
-    { headers: NO_STORE },
+    {
+      authenticated: true,
+      user: {
+        userId: user.userId,
+        email: user.email,
+        name: user.name ?? null,
+        isAdmin: user.isAdmin,
+      },
+    },
+    { status: 200, headers: NO_STORE }
   );
 }

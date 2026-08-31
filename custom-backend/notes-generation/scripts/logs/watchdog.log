@@ -3817,3 +3817,177 @@
 [2026-08-27 22:50:34] OK - process running, hostname pillow-mice-politicians-faster.trycloudflare.com healthy (https://pillow-mice-politicians-faster.trycloudflare.com/webhooks/meeting-completed)
 [2026-08-27 22:55:30] OK - process running, hostname pillow-mice-politicians-faster.trycloudflare.com healthy (https://pillow-mice-politicians-faster.trycloudflare.com/webhooks/meeting-completed)
 [2026-08-27 23:00:30] OK - process running, hostname pillow-mice-politicians-faster.trycloudflare.com healthy (https://pillow-mice-politicians-faster.trycloudflare.com/webhooks/meeting-completed)
+[2026-08-27 23:05:33] OK - process running, hostname pillow-mice-politicians-faster.trycloudflare.com healthy (https://pillow-mice-politicians-faster.trycloudflare.com/webhooks/meeting-completed)
+[2026-08-27 23:10:35] OK - process running, hostname pillow-mice-politicians-faster.trycloudflare.com healthy (https://pillow-mice-politicians-faster.trycloudflare.com/webhooks/meeting-completed)
+[2026-08-27 23:15:33] OK - process running, hostname pillow-mice-politicians-faster.trycloudflare.com healthy (https://pillow-mice-politicians-faster.trycloudflare.com/webhooks/meeting-completed)
+[2026-08-27 23:20:33] OK - process running, hostname pillow-mice-politicians-faster.trycloudflare.com healthy (https://pillow-mice-politicians-faster.trycloudflare.com/webhooks/meeting-completed)
+[2026-08-27 23:25:33] OK - process running, hostname pillow-mice-politicians-faster.trycloudflare.com healthy (https://pillow-mice-politicians-faster.trycloudflare.com/webhooks/meeting-completed)
+[2026-08-27 23:41:20] UNHEALTHY (hostname unhealthy: DNS resolution failed against 1.1.1.1: pillow-mice-politicians-faster.trycloudflare.com : DNS name does not exist.; Skipped HTTPS round-trip (DNS already failed)) - self-healing: restarting tunnel and re-registering...
+[2026-08-27 23:41:20] Stopping existing cloudflared process(es) for port 9104: 23876
+[2026-08-27 23:41:22] Starting cloudflared tunnel -> http://localhost:9104
+[2026-08-27 23:41:29] cloudflared reported hostname: forgot-marina-kelly-std.trycloudflare.com
+[2026-08-27 23:41:33] Liveness check passed (DNS + HTTPS round-trip through the tunnel both OK).
+[2026-08-27 23:41:36] Registered webhook_url with Vexa: https://forgot-marina-kelly-std.trycloudflare.com/webhooks/meeting-completed
+[2026-08-27 23:41:36] Done. Tunnel is live and the webhook is registered against it.
+[2026-08-27 23:41:36] Self-heal succeeded.
+[2026-08-27 23:45:32] OK - process running, hostname forgot-marina-kelly-std.trycloudflare.com healthy (https://forgot-marina-kelly-std.trycloudflare.com/webhooks/meeting-completed)
+[2026-08-27 23:50:34] OK - process running, hostname forgot-marina-kelly-std.trycloudflare.com healthy (https://forgot-marina-kelly-std.trycloudflare.com/webhooks/meeting-completed)
+[2026-08-27 23:55:33] OK - process running, hostname forgot-marina-kelly-std.trycloudflare.com healthy (https://forgot-marina-kelly-std.trycloudflare.com/webhooks/meeting-completed)
+[2026-08-28 00:00:33] OK - process running, hostname forgot-marina-kelly-std.trycloudflare.com healthy (https://forgot-marina-kelly-std.trycloudflare.com/webhooks/meeting-completed)
+[2026-08-28 00:05:43] UNHEALTHY (hostname unhealthy: DNS resolution failed against 1.1.1.1: forgot-marina-kelly-std.trycloudflare.com : This operation returned because the timeout period expired.; Skipped HTTPS round-trip (DNS already failed)) - self-healing: restarting tunnel and re-registering...
+[2026-08-28 00:05:43] Stopping existing cloudflared process(es) for port 9104: 34872
+[2026-08-28 00:05:45] Starting cloudflared tunnel -> http://localhost:9104
+[2026-08-28 00:06:00] cloudflared reported hostname: convertible-notebooks-railroad-geo.trycloudflare.com
+[2026-08-28 00:06:05] Liveness check passed (DNS + HTTPS round-trip through the tunnel both OK).
+[2026-08-28 00:06:07] Registered webhook_url with Vexa: https://convertible-notebooks-railroad-geo.trycloudflare.com/webhooks/meeting-completed
+[2026-08-28 00:06:07] Done. Tunnel is live and the webhook is registered against it.
+[2026-08-28 00:06:07] Self-heal succeeded.
+[2026-08-28 00:10:33] OK - process running, hostname convertible-notebooks-railroad-geo.trycloudflare.com healthy (https://convertible-notebooks-railroad-geo.trycloudflare.com/webhooks/meeting-completed)
+[2026-08-28 00:15:33] OK - process running, hostname convertible-notebooks-railroad-geo.trycloudflare.com healthy (https://convertible-notebooks-railroad-geo.trycloudflare.com/webhooks/meeting-completed)
+[2026-08-28 00:20:31] OK - process running, hostname convertible-notebooks-railroad-geo.trycloudflare.com healthy (https://convertible-notebooks-railroad-geo.trycloudflare.com/webhooks/meeting-completed)
+[2026-08-28 00:25:29] OK - process running, hostname convertible-notebooks-railroad-geo.trycloudflare.com healthy (https://convertible-notebooks-railroad-geo.trycloudflare.com/webhooks/meeting-completed)
+[2026-08-28 00:30:30] OK - process running, hostname convertible-notebooks-railroad-geo.trycloudflare.com healthy (https://convertible-notebooks-railroad-geo.trycloudflare.com/webhooks/meeting-completed)
+[2026-08-28 10:21:02] UNHEALTHY (hostname unhealthy: DNS resolution failed against 1.1.1.1: convertible-notebooks-railroad-geo.trycloudflare.com : DNS name does not exist.; Skipped HTTPS round-trip (DNS already failed)) - self-healing: restarting tunnel and re-registering...
+[2026-08-28 10:21:03] Stopping existing cloudflared process(es) for port 9104: 24580
+[2026-08-28 10:21:04] Starting cloudflared tunnel -> http://localhost:9104
+[2026-08-28 10:21:16] cloudflared reported hostname: springfield-leather-investing-workplace.trycloudflare.com
+[2026-08-28 10:21:20] Liveness check passed (DNS + HTTPS round-trip through the tunnel both OK).
+[2026-08-28 10:21:22] Registered webhook_url with Vexa: https://springfield-leather-investing-workplace.trycloudflare.com/webhooks/meeting-completed
+[2026-08-28 10:21:23] Done. Tunnel is live and the webhook is registered against it.
+[2026-08-28 10:21:23] Self-heal succeeded.
+[2026-08-28 10:26:01] OK - process running, hostname springfield-leather-investing-workplace.trycloudflare.com healthy (https://springfield-leather-investing-workplace.trycloudflare.com/webhooks/meeting-completed)
+[2026-08-28 10:30:36] OK - process running, hostname springfield-leather-investing-workplace.trycloudflare.com healthy (https://springfield-leather-investing-workplace.trycloudflare.com/webhooks/meeting-completed)
+[2026-08-28 10:35:34] OK - process running, hostname springfield-leather-investing-workplace.trycloudflare.com healthy (https://springfield-leather-investing-workplace.trycloudflare.com/webhooks/meeting-completed)
+[2026-08-28 10:41:08] UNHEALTHY (hostname unhealthy: HTTPS round-trip failed: Response status code does not indicate success: 502 (Bad Gateway).) - self-healing: restarting tunnel and re-registering...
+[2026-08-28 10:41:10] Stopping existing cloudflared process(es) for port 9104: 36868
+[2026-08-28 10:41:12] Starting cloudflared tunnel -> http://localhost:9104
+[2026-08-28 10:41:37] cloudflared reported hostname: exploring-advert-rural-zones.trycloudflare.com
+[2026-08-28 10:42:08] Liveness check passed (DNS + HTTPS round-trip through the tunnel both OK).
+[2026-08-28 10:42:10] Registered webhook_url with Vexa: https://exploring-advert-rural-zones.trycloudflare.com/webhooks/meeting-completed
+[2026-08-28 10:42:10] Done. Tunnel is live and the webhook is registered against it.
+[2026-08-28 10:42:10] Self-heal succeeded.
+[2026-08-28 10:45:58] OK - process running, hostname exploring-advert-rural-zones.trycloudflare.com healthy (https://exploring-advert-rural-zones.trycloudflare.com/webhooks/meeting-completed)
+[2026-08-28 10:51:06] UNHEALTHY (hostname unhealthy: HTTPS round-trip failed: The request was canceled due to the configured HttpClient.Timeout of 15 seconds elapsing.) - self-healing: restarting tunnel and re-registering...
+[2026-08-28 10:51:20] Stopping existing cloudflared process(es) for port 9104: 32716
+[2026-08-28 10:51:32] Starting cloudflared tunnel -> http://localhost:9104
+[2026-08-28 10:52:09] FAILED: cloudflared did not report a hostname within 30s - check C:\Users\Harshada.Pohane\custom-backend\notes-generation\scripts\logs\cloudflared.log
+[2026-08-28 10:52:11] Self-heal FAILED - manual intervention needed. See C:\Users\Harshada.Pohane\custom-backend\notes-generation\scripts\logs\cloudflared.log and C:\Users\Harshada.Pohane\custom-backend\notes-generation\scripts\logs\watchdog.log.
+[2026-08-28 10:55:31] UNHEALTHY (cloudflared process not running) - self-healing: restarting tunnel and re-registering...
+[2026-08-28 10:55:31] Starting cloudflared tunnel -> http://localhost:9104
+[2026-08-28 10:55:38] cloudflared reported hostname: fed-florence-resume-governmental.trycloudflare.com
+[2026-08-28 10:55:50] Liveness check passed (DNS + HTTPS round-trip through the tunnel both OK).
+[2026-08-28 10:55:52] Registered webhook_url with Vexa: https://fed-florence-resume-governmental.trycloudflare.com/webhooks/meeting-completed
+[2026-08-28 10:55:52] Done. Tunnel is live and the webhook is registered against it.
+[2026-08-28 10:55:52] Self-heal succeeded.
+[2026-08-28 11:00:29] OK - process running, hostname fed-florence-resume-governmental.trycloudflare.com healthy (https://fed-florence-resume-governmental.trycloudflare.com/webhooks/meeting-completed)
+[2026-08-28 11:05:29] OK - process running, hostname fed-florence-resume-governmental.trycloudflare.com healthy (https://fed-florence-resume-governmental.trycloudflare.com/webhooks/meeting-completed)
+[2026-08-28 11:10:43] OK - process running, hostname fed-florence-resume-governmental.trycloudflare.com healthy (https://fed-florence-resume-governmental.trycloudflare.com/webhooks/meeting-completed)
+[2026-08-28 11:25:36] OK - process running, hostname fed-florence-resume-governmental.trycloudflare.com healthy (https://fed-florence-resume-governmental.trycloudflare.com/webhooks/meeting-completed)
+[2026-08-28 11:30:29] OK - process running, hostname fed-florence-resume-governmental.trycloudflare.com healthy (https://fed-florence-resume-governmental.trycloudflare.com/webhooks/meeting-completed)
+[2026-08-28 11:35:30] OK - process running, hostname fed-florence-resume-governmental.trycloudflare.com healthy (https://fed-florence-resume-governmental.trycloudflare.com/webhooks/meeting-completed)
+[2026-08-28 11:40:29] OK - process running, hostname fed-florence-resume-governmental.trycloudflare.com healthy (https://fed-florence-resume-governmental.trycloudflare.com/webhooks/meeting-completed)
+[2026-08-28 11:45:29] OK - process running, hostname fed-florence-resume-governmental.trycloudflare.com healthy (https://fed-florence-resume-governmental.trycloudflare.com/webhooks/meeting-completed)
+[2026-08-28 11:50:29] OK - process running, hostname fed-florence-resume-governmental.trycloudflare.com healthy (https://fed-florence-resume-governmental.trycloudflare.com/webhooks/meeting-completed)
+[2026-08-28 11:58:06] OK - process running, hostname fed-florence-resume-governmental.trycloudflare.com healthy (https://fed-florence-resume-governmental.trycloudflare.com/webhooks/meeting-completed)
+[2026-08-28 12:00:39] OK - process running, hostname fed-florence-resume-governmental.trycloudflare.com healthy (https://fed-florence-resume-governmental.trycloudflare.com/webhooks/meeting-completed)
+[2026-08-28 12:05:32] OK - process running, hostname fed-florence-resume-governmental.trycloudflare.com healthy (https://fed-florence-resume-governmental.trycloudflare.com/webhooks/meeting-completed)
+[2026-08-28 12:10:33] OK - process running, hostname fed-florence-resume-governmental.trycloudflare.com healthy (https://fed-florence-resume-governmental.trycloudflare.com/webhooks/meeting-completed)
+[2026-08-28 12:15:36] OK - process running, hostname fed-florence-resume-governmental.trycloudflare.com healthy (https://fed-florence-resume-governmental.trycloudflare.com/webhooks/meeting-completed)
+[2026-08-28 12:20:32] OK - process running, hostname fed-florence-resume-governmental.trycloudflare.com healthy (https://fed-florence-resume-governmental.trycloudflare.com/webhooks/meeting-completed)
+[2026-08-28 12:25:34] OK - process running, hostname fed-florence-resume-governmental.trycloudflare.com healthy (https://fed-florence-resume-governmental.trycloudflare.com/webhooks/meeting-completed)
+[2026-08-28 12:30:35] OK - process running, hostname fed-florence-resume-governmental.trycloudflare.com healthy (https://fed-florence-resume-governmental.trycloudflare.com/webhooks/meeting-completed)
+[2026-08-28 12:35:33] OK - process running, hostname fed-florence-resume-governmental.trycloudflare.com healthy (https://fed-florence-resume-governmental.trycloudflare.com/webhooks/meeting-completed)
+[2026-08-28 12:40:34] OK - process running, hostname fed-florence-resume-governmental.trycloudflare.com healthy (https://fed-florence-resume-governmental.trycloudflare.com/webhooks/meeting-completed)
+[2026-08-28 12:45:33] OK - process running, hostname fed-florence-resume-governmental.trycloudflare.com healthy (https://fed-florence-resume-governmental.trycloudflare.com/webhooks/meeting-completed)
+[2026-08-28 12:50:33] OK - process running, hostname fed-florence-resume-governmental.trycloudflare.com healthy (https://fed-florence-resume-governmental.trycloudflare.com/webhooks/meeting-completed)
+[2026-08-28 12:55:33] OK - process running, hostname fed-florence-resume-governmental.trycloudflare.com healthy (https://fed-florence-resume-governmental.trycloudflare.com/webhooks/meeting-completed)
+[2026-08-28 13:00:29] OK - process running, hostname fed-florence-resume-governmental.trycloudflare.com healthy (https://fed-florence-resume-governmental.trycloudflare.com/webhooks/meeting-completed)
+[2026-08-28 13:05:28] OK - process running, hostname fed-florence-resume-governmental.trycloudflare.com healthy (https://fed-florence-resume-governmental.trycloudflare.com/webhooks/meeting-completed)
+[2026-08-28 13:10:29] OK - process running, hostname fed-florence-resume-governmental.trycloudflare.com healthy (https://fed-florence-resume-governmental.trycloudflare.com/webhooks/meeting-completed)
+[2026-08-28 13:15:29] OK - process running, hostname fed-florence-resume-governmental.trycloudflare.com healthy (https://fed-florence-resume-governmental.trycloudflare.com/webhooks/meeting-completed)
+[2026-08-28 14:57:14] UNHEALTHY (hostname unhealthy: DNS resolution failed against 1.1.1.1: fed-florence-resume-governmental.trycloudflare.com : DNS name does not exist.; Skipped HTTPS round-trip (DNS already failed)) - self-healing: restarting tunnel and re-registering...
+[2026-08-28 14:57:16] Stopping existing cloudflared process(es) for port 9104: 34424
+[2026-08-28 14:57:18] Starting cloudflared tunnel -> http://localhost:9104
+[2026-08-28 14:57:28] cloudflared reported hostname: speed-girlfriend-democratic-tool.trycloudflare.com
+[2026-08-28 14:57:32] Liveness check passed (DNS + HTTPS round-trip through the tunnel both OK).
+[2026-08-28 14:57:35] Registered webhook_url with Vexa: https://speed-girlfriend-democratic-tool.trycloudflare.com/webhooks/meeting-completed
+[2026-08-28 14:57:35] Done. Tunnel is live and the webhook is registered against it.
+[2026-08-28 14:57:35] Self-heal succeeded.
+[2026-08-28 15:00:33] OK - process running, hostname speed-girlfriend-democratic-tool.trycloudflare.com healthy (https://speed-girlfriend-democratic-tool.trycloudflare.com/webhooks/meeting-completed)
+[2026-08-28 15:05:30] OK - process running, hostname speed-girlfriend-democratic-tool.trycloudflare.com healthy (https://speed-girlfriend-democratic-tool.trycloudflare.com/webhooks/meeting-completed)
+[2026-08-28 15:10:29] OK - process running, hostname speed-girlfriend-democratic-tool.trycloudflare.com healthy (https://speed-girlfriend-democratic-tool.trycloudflare.com/webhooks/meeting-completed)
+[2026-08-28 15:15:29] OK - process running, hostname speed-girlfriend-democratic-tool.trycloudflare.com healthy (https://speed-girlfriend-democratic-tool.trycloudflare.com/webhooks/meeting-completed)
+[2026-08-28 15:20:29] OK - process running, hostname speed-girlfriend-democratic-tool.trycloudflare.com healthy (https://speed-girlfriend-democratic-tool.trycloudflare.com/webhooks/meeting-completed)
+[2026-08-28 15:25:29] OK - process running, hostname speed-girlfriend-democratic-tool.trycloudflare.com healthy (https://speed-girlfriend-democratic-tool.trycloudflare.com/webhooks/meeting-completed)
+[2026-08-28 15:30:30] OK - process running, hostname speed-girlfriend-democratic-tool.trycloudflare.com healthy (https://speed-girlfriend-democratic-tool.trycloudflare.com/webhooks/meeting-completed)
+[2026-08-28 15:35:30] OK - process running, hostname speed-girlfriend-democratic-tool.trycloudflare.com healthy (https://speed-girlfriend-democratic-tool.trycloudflare.com/webhooks/meeting-completed)
+[2026-08-28 15:40:28] OK - process running, hostname speed-girlfriend-democratic-tool.trycloudflare.com healthy (https://speed-girlfriend-democratic-tool.trycloudflare.com/webhooks/meeting-completed)
+[2026-08-28 15:45:28] OK - process running, hostname speed-girlfriend-democratic-tool.trycloudflare.com healthy (https://speed-girlfriend-democratic-tool.trycloudflare.com/webhooks/meeting-completed)
+[2026-08-28 15:50:28] OK - process running, hostname speed-girlfriend-democratic-tool.trycloudflare.com healthy (https://speed-girlfriend-democratic-tool.trycloudflare.com/webhooks/meeting-completed)
+[2026-08-28 15:55:28] OK - process running, hostname speed-girlfriend-democratic-tool.trycloudflare.com healthy (https://speed-girlfriend-democratic-tool.trycloudflare.com/webhooks/meeting-completed)
+[2026-08-28 16:00:29] OK - process running, hostname speed-girlfriend-democratic-tool.trycloudflare.com healthy (https://speed-girlfriend-democratic-tool.trycloudflare.com/webhooks/meeting-completed)
+[2026-08-28 16:05:29] OK - process running, hostname speed-girlfriend-democratic-tool.trycloudflare.com healthy (https://speed-girlfriend-democratic-tool.trycloudflare.com/webhooks/meeting-completed)
+[2026-08-28 16:10:35] UNHEALTHY (hostname unhealthy: HTTPS round-trip failed: The SSL connection could not be established, see inner exception.) - self-healing: restarting tunnel and re-registering...
+[2026-08-28 16:10:35] Stopping existing cloudflared process(es) for port 9104: 20376
+[2026-08-28 16:10:36] Starting cloudflared tunnel -> http://localhost:9104
+[2026-08-28 16:10:44] cloudflared reported hostname: baltimore-abilities-raising-talk.trycloudflare.com
+[2026-08-28 16:11:17] FAILED: new hostname did not pass liveness checks within 30s (HTTPS round-trip failed: The request was canceled due to the configured HttpClient.Timeout of 15 seconds elapsing.) - NOT registering it.
+[2026-08-28 16:11:17] Self-heal FAILED - manual intervention needed. See C:\Users\Harshada.Pohane\custom-backend\notes-generation\scripts\logs\cloudflared.log and C:\Users\Harshada.Pohane\custom-backend\notes-generation\scripts\logs\watchdog.log.
+[2026-08-28 16:15:28] UNHEALTHY (hostname unhealthy: HTTPS round-trip failed: Response status code does not indicate success: 530 (<none>).) - self-healing: restarting tunnel and re-registering...
+[2026-08-28 16:15:29] Stopping existing cloudflared process(es) for port 9104: 16316
+[2026-08-28 16:15:30] Starting cloudflared tunnel -> http://localhost:9104
+[2026-08-28 16:15:35] cloudflared reported hostname: automated-ooo-orientation-diploma.trycloudflare.com
+[2026-08-28 16:15:49] Liveness check passed (DNS + HTTPS round-trip through the tunnel both OK).
+[2026-08-28 16:15:51] Registered webhook_url with Vexa: https://automated-ooo-orientation-diploma.trycloudflare.com/webhooks/meeting-completed
+[2026-08-28 16:15:51] Done. Tunnel is live and the webhook is registered against it.
+[2026-08-28 16:15:51] Self-heal succeeded.
+[2026-08-28 16:20:44] UNHEALTHY (hostname unhealthy: HTTPS round-trip failed: The request was canceled due to the configured HttpClient.Timeout of 15 seconds elapsing.) - self-healing: restarting tunnel and re-registering...
+[2026-08-28 16:20:44] Stopping existing cloudflared process(es) for port 9104: 35376
+[2026-08-28 16:20:45] Starting cloudflared tunnel -> http://localhost:9104
+[2026-08-28 16:20:54] cloudflared reported hostname: repository-est-seconds-oliver.trycloudflare.com
+[2026-08-28 16:21:01] Liveness check passed (DNS + HTTPS round-trip through the tunnel both OK).
+[2026-08-28 16:21:03] Registered webhook_url with Vexa: https://repository-est-seconds-oliver.trycloudflare.com/webhooks/meeting-completed
+[2026-08-28 16:21:03] Done. Tunnel is live and the webhook is registered against it.
+[2026-08-28 16:21:03] Self-heal succeeded.
+[2026-08-28 16:25:41] UNHEALTHY (hostname unhealthy: HTTPS round-trip failed: The SSL connection could not be established, see inner exception.) - self-healing: restarting tunnel and re-registering...
+[2026-08-28 16:25:41] Stopping existing cloudflared process(es) for port 9104: 36044
+[2026-08-28 16:25:42] Starting cloudflared tunnel -> http://localhost:9104
+[2026-08-28 16:25:52] cloudflared reported hostname: paint-summary-ocean-instances.trycloudflare.com
+[2026-08-28 16:25:56] Liveness check passed (DNS + HTTPS round-trip through the tunnel both OK).
+[2026-08-28 16:25:58] Registered webhook_url with Vexa: https://paint-summary-ocean-instances.trycloudflare.com/webhooks/meeting-completed
+[2026-08-28 16:25:58] Done. Tunnel is live and the webhook is registered against it.
+[2026-08-28 16:25:58] Self-heal succeeded.
+[2026-08-28 16:30:28] OK - process running, hostname paint-summary-ocean-instances.trycloudflare.com healthy (https://paint-summary-ocean-instances.trycloudflare.com/webhooks/meeting-completed)
+[2026-08-28 16:35:29] OK - process running, hostname paint-summary-ocean-instances.trycloudflare.com healthy (https://paint-summary-ocean-instances.trycloudflare.com/webhooks/meeting-completed)
+[2026-08-28 16:40:28] OK - process running, hostname paint-summary-ocean-instances.trycloudflare.com healthy (https://paint-summary-ocean-instances.trycloudflare.com/webhooks/meeting-completed)
+[2026-08-28 16:45:28] OK - process running, hostname paint-summary-ocean-instances.trycloudflare.com healthy (https://paint-summary-ocean-instances.trycloudflare.com/webhooks/meeting-completed)
+[2026-08-28 16:50:33] OK - process running, hostname paint-summary-ocean-instances.trycloudflare.com healthy (https://paint-summary-ocean-instances.trycloudflare.com/webhooks/meeting-completed)
+[2026-08-31 10:26:45] UNHEALTHY (cloudflared process not running) - self-healing: restarting tunnel and re-registering...
+[2026-08-31 10:26:46] Starting cloudflared tunnel -> http://localhost:9104
+[2026-08-31 10:27:11] cloudflared reported hostname: travelling-people-poll-while.trycloudflare.com
+[2026-08-31 10:27:41] FAILED: new hostname did not pass liveness checks within 30s (HTTPS round-trip failed: Response status code does not indicate success: 502 (Bad Gateway).) - NOT registering it.
+[2026-08-31 10:27:41] Self-heal FAILED - manual intervention needed. See C:\Users\Harshada.Pohane\custom-backend\notes-generation\scripts\logs\cloudflared.log and C:\Users\Harshada.Pohane\custom-backend\notes-generation\scripts\logs\watchdog.log.
+[2026-08-31 10:30:30] UNHEALTHY (hostname unhealthy: no webhook_url registered / admin-api unreachable) - self-healing: restarting tunnel and re-registering...
+[2026-08-31 10:30:30] Stopping existing cloudflared process(es) for port 9104: 17836
+[2026-08-31 10:30:31] Starting cloudflared tunnel -> http://localhost:9104
+[2026-08-31 10:30:37] cloudflared reported hostname: plants-podcasts-ultimate-result.trycloudflare.com
+[2026-08-31 10:31:09] FAILED: new hostname did not pass liveness checks within 30s (HTTPS round-trip failed: Response status code does not indicate success: 502 (Bad Gateway).) - NOT registering it.
+[2026-08-31 10:31:09] Self-heal FAILED - manual intervention needed. See C:\Users\Harshada.Pohane\custom-backend\notes-generation\scripts\logs\cloudflared.log and C:\Users\Harshada.Pohane\custom-backend\notes-generation\scripts\logs\watchdog.log.
+[2026-08-31 10:37:13] UNHEALTHY (hostname unhealthy: no webhook_url registered / admin-api unreachable) - self-healing: restarting tunnel and re-registering...
+[2026-08-31 10:37:13] Stopping existing cloudflared process(es) for port 9104: 27628
+[2026-08-31 10:37:15] Starting cloudflared tunnel -> http://localhost:9104
+[2026-08-31 10:37:21] cloudflared reported hostname: goals-specific-seeks-disable.trycloudflare.com
+[2026-08-31 10:37:53] FAILED: new hostname did not pass liveness checks within 30s (HTTPS round-trip failed: Response status code does not indicate success: 502 (Bad Gateway).) - NOT registering it.
+[2026-08-31 10:37:53] Self-heal FAILED - manual intervention needed. See C:\Users\Harshada.Pohane\custom-backend\notes-generation\scripts\logs\cloudflared.log and C:\Users\Harshada.Pohane\custom-backend\notes-generation\scripts\logs\watchdog.log.
+[2026-08-31 10:40:31] UNHEALTHY (hostname unhealthy: no webhook_url registered / admin-api unreachable) - self-healing: restarting tunnel and re-registering...
+[2026-08-31 10:40:31] Stopping existing cloudflared process(es) for port 9104: 17480
+[2026-08-31 10:40:33] Starting cloudflared tunnel -> http://localhost:9104
+[2026-08-31 10:40:43] cloudflared reported hostname: copyrighted-love-menu-payroll.trycloudflare.com
+[2026-08-31 10:41:15] FAILED: new hostname did not pass liveness checks within 30s (HTTPS round-trip failed: Response status code does not indicate success: 502 (Bad Gateway).) - NOT registering it.
+[2026-08-31 10:41:15] Self-heal FAILED - manual intervention needed. See C:\Users\Harshada.Pohane\custom-backend\notes-generation\scripts\logs\cloudflared.log and C:\Users\Harshada.Pohane\custom-backend\notes-generation\scripts\logs\watchdog.log.
+[2026-08-31 10:45:29] UNHEALTHY (hostname unhealthy: no webhook_url registered / admin-api unreachable) - self-healing: restarting tunnel and re-registering...
+[2026-08-31 10:45:29] Stopping existing cloudflared process(es) for port 9104: 21368
+[2026-08-31 10:45:30] Starting cloudflared tunnel -> http://localhost:9104
+[2026-08-31 10:45:37] cloudflared reported hostname: pricing-inline-had-patch.trycloudflare.com
+[2026-08-31 10:46:08] FAILED: new hostname did not pass liveness checks within 30s (HTTPS round-trip failed: Response status code does not indicate success: 502 (Bad Gateway).) - NOT registering it.
+[2026-08-31 10:46:08] Self-heal FAILED - manual intervention needed. See C:\Users\Harshada.Pohane\custom-backend\notes-generation\scripts\logs\cloudflared.log and C:\Users\Harshada.Pohane\custom-backend\notes-generation\scripts\logs\watchdog.log.

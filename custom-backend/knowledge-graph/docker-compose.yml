@@ -30,7 +30,7 @@ services:
       KB_CLIENT_BASE_URL: ${KB_CLIENT_BASE_URL:-http://host.docker.internal:9107}
       KG_POLL_INTERVAL_SECONDS: ${KG_POLL_INTERVAL_SECONDS:-20}
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:-dev-secret-key-change-in-production}
-      NOTES_DATABASE_URL: ${NOTES_DATABASE_URL:-}
+      NOTES_DATABASE_URL: ${NOTES_DATABASE_URL:-postgresql+psycopg://vexa_custom:vexa_custom@host.docker.internal:5460/notes}
     restart: always
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:9108/health')"]
@@ -41,3 +41,4 @@ services:
 
 volumes:
   knowledge_graph_db_data:
+

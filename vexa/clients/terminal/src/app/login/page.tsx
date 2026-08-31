@@ -23,18 +23,23 @@ export default function LoginPage() {
       });
 
       if (!res.ok) {
-        setError('Invalid email or password');
+        const errData = await res.json();
+        setError(errData.error || 'Invalid email or password');
         setLoading(false);
         return;
       }
 
       const data = await res.json();
 
-      // Store JWT token
+      // Store JWT token and department
       localStorage.setItem('authToken', data.access_token);
+      localStorage.setItem('selectedDepartment', 'hr-department');
+      localStorage.setItem('userEmail', email);
 
-      // Redirect to department selection
-      router.push('/department-select');
+      // Redirect directly to /app (which has the enterprise-brain UI)
+      setTimeout(() => {
+        window.location.href = '/app';
+      }, 100);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Login failed');
       setLoading(false);

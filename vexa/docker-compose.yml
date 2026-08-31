@@ -1,0 +1,168 @@
+version: '3.9'
+
+services:
+  # Vexa Terminal UI (port 3000)
+  terminal:
+    image: vexa-terminal:latest
+    container_name: vexa-terminal
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      HOST: 0.0.0.0
+    restart: unless-stopped
+    networks:
+      - vexa-network
+
+  # Custom Backend Services
+  auth:
+    image: custom-backend-auth:latest
+    container_name: custom-backend-auth
+    ports:
+      - "9101:9101"
+    environment:
+      DATABASE_URL: "postgresql://user:password@auth-db:5432/auth"
+    depends_on:
+      - auth-db
+    networks:
+      - vexa-network
+    restart: unless-stopped
+
+  notes-generation:
+    image: custom-backend-notes-gen:latest
+    container_name: custom-backend-notes-gen
+    ports:
+      - "9104:9104"
+    environment:
+      DATABASE_URL: "postgresql://user:password@notes-db:5432/notes"
+      OLLAMA_URL: "http://host.docker.internal:11434"
+      OLLAMA_MODEL: "llama3.1"
+      EMAIL_SENDER_URL: "http://email-sender:9105"
+      WEBHOOK_SECRET: "dev-secret-key"
+    depends_on:
+      - notes-db
+    networks:
+      - vexa-network
+    restart: unless-stopped
+
+  email-sender:
+    image: custom-backend-email-sender:latest
+    container_name: custom-backend-email-sender
+    ports:
+      - "9105:9105"
+    environment:
+      DATABASE_URL: "postgresql://user:password@email-db:5432/email"
+      SMTP_HOST: "smtp.office365.com"
+      SMTP_PORT: "587"
+      SMTP_USERNAME: "your-email@example.com"
+      SMTP_PASSWORD: "your-app-password"
+      SMTP_FROM_ADDRESS: "your-email@example.com"
+    depends_on:
+      - email-db
+    networks:
+      - vexa-network
+    restart: unless-stopped
+
+  knowledge-base:
+    image: custom-backend-knowledge-base:latest
+    container_name: custom-backend-knowledge-base
+    ports:
+      - "9107:9107"
+    environment:
+      DATABASE_URL: "postgresql://user:password@kb-db:5432/kb"
+    depends_on:
+      - kb-db
+    networks:
+      - vexa-network
+    restart: unless-stopped
+
+  knowledge-graph:
+    image: custom-backend-knowledge-graph:latest
+    container_name: custom-backend-knowledge-graph
+    ports:
+      - "9108:9108"
+    environment:
+      DATABASE_URL: "postgresql://user:password@kg-db:5432/kg"
+    depends_on:
+      - kg-db
+    networks:
+      - vexa-network
+    restart: unless-stopped
+
+  # Databases
+  auth-db:
+    image: postgres:16-alpine
+    container_name: auth-db
+    environment:
+      POSTGRES_DB: auth
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+    volumes:
+      - auth-db-data:/var/lib/postgresql/data
+    networks:
+      - vexa-network
+    restart: unless-stopped
+
+  notes-db:
+    image: postgres:16-alpine
+    container_name: notes-db
+    environment:
+      POSTGRES_DB: notes
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+    volumes:
+      - notes-db-data:/var/lib/postgresql/data
+    networks:
+      - vexa-network
+    restart: unless-stopped
+
+  email-db:
+    image: postgres:16-alpine
+    container_name: email-db
+    environment:
+      POSTGRES_DB: email
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+    volumes:
+      - email-db-data:/var/lib/postgresql/data
+    networks:
+      - vexa-network
+    restart: unless-stopped
+
+  kb-db:
+    image: postgres:16-alpine
+    container_name: kb-db
+    environment:
+      POSTGRES_DB: kb
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+    volumes:
+      - kb-db-data:/var/lib/postgresql/data
+    networks:
+      - vexa-network
+    restart: unless-stopped
+
+  kg-db:
+    image: postgres:16-alpine
+    container_name: kg-db
+    environment:
+      POSTGRES_DB: kg
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+    volumes:
+      - kg-db-data:/var/lib/postgresql/data
+    networks:
+      - vexa-network
+    restart: unless-stopped
+
+networks:
+  vexa-network:
+    driver: bridge
+
+volumes:
+  auth-db-data:
+  notes-db-data:
+  email-db-data:
+  kb-db-data:
+  kg-db-data:
